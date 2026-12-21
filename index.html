@@ -22,24 +22,30 @@
   <!-- pdf.js (legacy UMD build so it is available as window.pdfjsLib) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
-  <link rel="stylesheet" href="styles.css?v=46" />
+  <link rel="stylesheet" href="styles.css?v=47" />
 </head>
 <body>
 
   <!-- Header -->
   <header class="app-header">
     <div class="app-header__inner">
-      <h1 class="app-header__title">Heart of Worship</h1>
+      <!-- Logo -->
+      <span class="app-header__logo" aria-label="Heart of Worship">
+        <span class="app-header__logo-mark" aria-hidden="true">✝</span>
+        <h1 class="app-header__title">Heart of Worship</h1>
+      </span>
+      <!-- Nav tabs -->
+      <nav class="app-tabs" role="tablist" aria-label="Main sections">
+        <button type="button" id="tab-songs" class="app-tabs__tab is-active" role="tab" aria-selected="true">Worship Songs</button>
+        <button type="button" id="tab-roster" class="app-tabs__tab" role="tab" aria-selected="false">Worship Roster</button>
+      </nav>
+      <!-- Auth actions -->
       <div class="app-header__actions">
         <span id="user-badge" class="user-badge" hidden></span>
         <button id="btn-login" class="btn btn--ghost" aria-label="Log in">🔑 Login</button>
         <button id="btn-settings" class="btn btn--ghost btn--icon" aria-label="Settings" hidden>⚙</button>
         <button id="btn-logout-header" class="btn btn--ghost" aria-label="Log out" hidden>Logout</button>
       </div>
-      <nav class="app-tabs" role="tablist" aria-label="Main sections">
-        <button type="button" id="tab-songs" class="app-tabs__tab is-active" role="tab" aria-selected="true">Worship Songs</button>
-        <button type="button" id="tab-roster" class="app-tabs__tab" role="tab" aria-selected="false">Worship Roster</button>
-      </nav>
       <input id="bg-file-input" type="file" accept="image/*" hidden />
     </div>
   </header>
@@ -492,6 +498,6 @@ A thousand generations...</pre>
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=46"></script>
+  <script type="module" src="app.js?v=47"></script>
 </body>
 </html>
