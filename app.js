@@ -237,6 +237,31 @@ function recentSundayISOs(count = 4) {
   }
   return out;
 }
+function fromISODate(iso) {
+  const [y, m, d] = String(iso || '').split('-').map(Number);
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d);
+}
+// The Sunday of the current week: the most recent Sunday (today if Sunday)
+function currentWeekSundayISO(from = new Date()) {
+  return sundayOfISO(toISODate(from));
+}
+// The week date the upcoming Sunday should roll to after the week filed under
+// `archivedISO` is moved into history: the first Sunday strictly AFTER both the
+// archived Sunday and the stored week date, never earlier than the upcoming
+// Sunday. Basing the roll on the stored week (not just "today's upcoming
+// Sunday") guarantees the upcoming week always advances to a NEW date instead
+// of being reset to the date it already had.
+function nextWeekDateAfter(archivedISO, storedWeekISO) {
+  const base = [archivedISO, storedWeekISO].filter(Boolean).sort().pop()
+    || toISODate(upcomingSundayDate());
+  const dt = fromISODate(base);
+  if (!dt) return toISODate(upcomingSundayDate());
+  dt.setDate(dt.getDate() + 7);
+  const todayUpcoming = upcomingSundayDate();
+  while (dt < todayUpcoming) dt.setDate(dt.getDate() + 7);
+  return toISODate(dt);
+}
 
 // Permission helpers
 const isLoggedIn = () => !!currentUser;
@@ -545,7 +570,7 @@ function togglePastSundayPicker(card) {
   wrap.className = 'past-sunday-picker';
   wrap.innerHTML = `<select class="field__input past-sunday-select" aria-label="Choose a past Sunday">
     <option value="">— choose a Sunday —</option>
-    ${weeks.map(w => `<option value="${w.date}">${formatDMYLong(w.date)}</option>`).join('')}
+    ${weeks.map(w => `<option value="${w}">${formatDMYLong(w)}</option>`).join('')}
   </select>`;
   qs('.song-card__header', card).appendChild(wrap);
   wrap.addEventListener('click', e => e.stopPropagation());
@@ -690,11 +715,34 @@ function renderPrevSundays() {
         ? `<div class="prev-week__group"><h4>🕊 ${label}</h4>${list.map(s =>
             `<div class="prev-week__song">${renderKeyBadge(s.key)} <span>${s.title}</span></div>`).join('')}</div>`
         : '';
+      const removeBtn = isAdmin()
+        ? `<button type="button" class="btn btn--sm btn--danger" data-remove-prev-sunday="${week.date}">🗑 Remove</button>`
+        : '';
       return `<div class="prev-week">
-        <div class="prev-week__date">📅 ${formatDMY(week.date)}</div>
+        <div class="prev-week__date"><span>📅 ${formatDMY(week.date)}</span>${removeBtn}</div>
         ${songs.length ? (groupHtml('Malayalam', ml) + groupHtml('English', en)) : '<p class="sunday-empty">No songs recorded.</p>'}
       </div>`;
     }).join('');
+
+  qsa('[data-remove-prev-sunday]', wrap).forEach(btn => {
+    btn.addEventListener('click', () => removePrevSundayArchive(btn.dataset.removePrevSunday));
+  });
+}
+
+// Remove one archived week from config/sundayHistory (admin only)
+async function removePrevSundayArchive(date) {
+  if (!isAdmin()) { showToast('Only admins can remove previous Sundays.'); return; }
+  if (!confirm(`Remove the ${formatDMYLong(date)} worship songs from Previous Sundays?\n\nThis cannot be undone.`)) return;
+  try {
+    await ensureAnonAuthForSunday();
+    const archives = sundayHistory.filter(a => a.date !== date);
+    await db.collection('config').doc('sundayHistory').set({ archives }, { merge: true });
+    showToast(`Sunday songs for ${formatDMYLong(date)} removed.`);
+    renderPrevSundays();
+  } catch (ex) {
+    console.error(ex);
+    showToast('Could not remove: ' + (ex.message || ex));
+  }
 }
 
 qs('#btn-sunday-clear').addEventListener('click', async () => {
@@ -731,12 +779,12 @@ function mergeRosterArchive(history, date, assignments) {
 }
 
 // Archive the current Upcoming Sunday songs under `date` (a past Sunday),
-// empty the upcoming list and roll the week forward to the next upcoming Sunday.
+// empty the upcoming list and roll the week FORWARD to a new upcoming Sunday.
 async function archiveSongsToDate(date) {
   await ensureAnonAuthForSunday();
   const archives = mergeSongArchive(sundayHistory, date, sundayIds);
   await db.collection('config').doc('sundayHistory').set({ archives }, { merge: true });
-  await db.collection('config').doc('sunday').set({ songIds: [], weekDate: toISODate(upcomingSundayDate()) }, { merge: true });
+  await db.collection('config').doc('sunday').set({ songIds: [], weekDate: nextWeekDateAfter(date, sundayWeek) }, { merge: true });
 }
 
 // Inline "Move to…" picker: quick buttons for the last 4 Sundays plus a free
@@ -785,9 +833,10 @@ qs('#btn-sunday-move').addEventListener('click', async () => {
   if (!confirm('Move all songs from Upcoming Sunday Worship into Previous Sundays?\n\nThe upcoming list will be emptied and these songs become locked (view only).')) return;
   try {
     // File the worship under the Sunday it belongs to: the stored week when that
-    // week is already past, otherwise the most recent past Sunday (last Sunday).
-    const todayUpcoming = toISODate(upcomingSundayDate());
-    const archiveDate = (sundayWeek && sundayWeek < todayUpcoming) ? sundayWeek : toISODate(lastSundayDate());
+    // week has already begun (not a future Sunday), otherwise this week's Sunday
+    // (the most recent one — today if today is Sunday).
+    const thisSunday = currentWeekSundayISO();
+    const archiveDate = (sundayWeek && sundayWeek <= thisSunday) ? sundayWeek : thisSunday;
     await archiveSongsToDate(archiveDate);
     showToast('Moved to Previous Sundays. Upcoming list is now empty.');
     // Jump the user to the Previous Sundays view so they can see the moved list
@@ -978,7 +1027,9 @@ function rosterEntriesFromAssignments(assignments) {
 
 // White-card layout: teams (Malayalam/English groups with numbered slots) on
 // the left, support roles on the right. Unassigned roles are skipped entirely.
-function rosterCardHtml(dateLabel, entries) {
+// `removeBtn` (optional HTML) renders an admin-only 🗑 Remove action in the
+// card header — used by the Previous Sunday Rosters list.
+function rosterCardHtml(dateLabel, entries, removeBtn = '') {
   const { malayalam, english, support } = splitRosterEntries(entries);
   const groupHtml = (title, rows) => rows.length
     ? `<div class="roster-group">
@@ -990,7 +1041,7 @@ function rosterCardHtml(dateLabel, entries) {
     : '';
   const hasAny = malayalam.length || english.length || support.length;
   return `<div class="roster-card">
-    <div class="roster-card__header">🗓 Roster — ${escapeHtml(dateLabel)}</div>
+    <div class="roster-card__header"><span>🗓 Roster — ${escapeHtml(dateLabel)}</span>${removeBtn}</div>
     ${hasAny
       ? `<div class="roster-card__body">
           <div class="roster-col roster-col--teams">${groupHtml('Malayalam', malayalam)}${groupHtml('English', english)}</div>
@@ -1075,8 +1126,31 @@ function renderRosterPrev() {
     .sort((a, b) => (a.date < b.date ? 1 : -1))   // newest first
     .map(week => rosterCardHtml(
       formatDMY(week.date),
-      rosterEntriesFromAssignments(Array.isArray(week.assignments) ? week.assignments : [])
+      rosterEntriesFromAssignments(Array.isArray(week.assignments) ? week.assignments : []),
+      isAdmin()
+        ? `<button type="button" class="btn btn--sm btn--danger" data-remove-prev-roster="${week.date}">🗑 Remove</button>`
+        : ''
     )).join('');
+
+  qsa('[data-remove-prev-roster]', wrap).forEach(btn => {
+    btn.addEventListener('click', () => removePrevRosterArchive(btn.dataset.removePrevRoster));
+  });
+}
+
+// Remove one archived roster week from roster/sundayHistory (admin only)
+async function removePrevRosterArchive(date) {
+  if (!isAdmin()) { showToast('Only admins can remove previous rosters.'); return; }
+  if (!confirm(`Remove the roster for ${formatDMYLong(date)} from Previous Sunday Rosters?\n\nThis cannot be undone.`)) return;
+  try {
+    await ensureAnonAuthForSunday();
+    const archives = rosterHistory.filter(a => a.date !== date);
+    await db.collection('roster').doc('sundayHistory').set({ archives }, { merge: true });
+    showToast(`Roster for ${formatDMYLong(date)} removed.`);
+    renderRosterPrev();
+  } catch (ex) {
+    console.error(ex);
+    showToast('Could not remove: ' + (ex.message || ex));
+  }
 }
 
 // ── Render: roles panel ─────────────────────────────────────────────────────
@@ -1311,12 +1385,12 @@ async function removeRosterUser(id) {
 }
 
 // Archive the current upcoming roster under `date` (a past Sunday), empty the
-// upcoming roster and roll the week forward to the next upcoming Sunday.
+// upcoming roster and roll the week FORWARD to a new upcoming Sunday.
 async function archiveRosterToDate(date) {
   await ensureAnonAuthForSunday();
   const archives = mergeRosterArchive(rosterHistory, date, rosterSunday.assignments);
   await db.collection('roster').doc('sundayHistory').set({ archives }, { merge: true });
-  await db.collection('roster').doc('sunday').set({ assignments: [], weekDate: toISODate(upcomingSundayDate()) }, { merge: true });
+  await db.collection('roster').doc('sunday').set({ assignments: [], weekDate: nextWeekDateAfter(date, rosterSunday.weekDate) }, { merge: true });
 }
 
 // Move the upcoming Sunday roster into Previous Rosters (archive), then
@@ -1327,9 +1401,10 @@ qs('#btn-roster-move').addEventListener('click', async () => {
   if (!confirm('Move the upcoming Sunday roster into Previous Rosters?\n\nThe upcoming roster will be emptied.')) return;
   try {
     // File the roster under the Sunday it belongs to: the stored week when that
-    // week is already past, otherwise the most recent past Sunday (last Sunday).
-    const todayUpcoming = toISODate(upcomingSundayDate());
-    const archiveDate = (rosterSunday.weekDate && rosterSunday.weekDate < todayUpcoming) ? rosterSunday.weekDate : toISODate(lastSundayDate());
+    // week has already begun (not a future Sunday), otherwise this week's Sunday
+    // (the most recent one — today if today is Sunday).
+    const thisSunday = currentWeekSundayISO();
+    const archiveDate = (rosterSunday.weekDate && rosterSunday.weekDate <= thisSunday) ? rosterSunday.weekDate : thisSunday;
     await archiveRosterToDate(archiveDate);
     showToast('Moved to Previous Rosters.');
     showRosterPanel('prev');
@@ -1431,6 +1506,9 @@ function applyPermissionUI() {
   renderRosterPrepare();
   renderRosterRoles();
   renderRosterUsers();
+  // Previous-lists render admin-only 🗑 Remove buttons, so refresh them too
+  renderPrevSundays();
+  renderRosterPrev();
 }
 
 // Restore a session if present

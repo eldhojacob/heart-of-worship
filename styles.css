@@ -335,6 +335,7 @@ body.has-bg::after {
   background: #fff;
 }
 .prev-week__date {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap;
   font-weight: 700;
   color: var(--color-green);
   margin-bottom: .5rem;
@@ -425,6 +426,7 @@ body.has-bg::after {
   padding: .85rem 1rem 1rem;
 }
 .roster-card__header {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap;
   font-family: var(--font-serif);
   font-size: 1.05rem;
   font-weight: 600;
