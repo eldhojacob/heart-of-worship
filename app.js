@@ -537,20 +537,25 @@ async function toggleSunday(id) {
   const removing = sundayIds.includes(id);
 
   // Cooldown guard: a song cannot be added to the upcoming Sunday if it was
-  // sung recently — 5 months for Malayalam, 2 months for English and for songs
+  // sung recently — 5 months for Malayalam, 6 weeks for English and for songs
   // with no language set. Removing a song is never blocked.
   if (!removing) {
     const song = allSongs.find(s => s.id === id);
     const lang = (song && isNonEmpty(song.language)) ? song.language.trim().toLowerCase() : '';
-    const cooldownMonths = lang === 'malayalam' ? 5 : 2;
+    const isMalayalam = lang === 'malayalam';
     const cutoff = new Date();
-    cutoff.setMonth(cutoff.getMonth() - cooldownMonths);
+    if (isMalayalam) {
+      cutoff.setMonth(cutoff.getMonth() - 5);
+    } else {
+      cutoff.setDate(cutoff.getDate() - 42); // 6 weeks
+    }
     const recent = sundayHistory
       .filter(entry => (Array.isArray(entry.songIds) ? entry.songIds : []).includes(id)
         && new Date(entry.date) >= cutoff)
       .sort((a, b) => (a.date < b.date ? 1 : -1))[0]; // most recent first
     if (recent) {
-      showToast('⛔ "' + (song ? song.title : 'This song') + '" was sung on ' + formatDMYLong(recent.date) + ' — cannot add within ' + cooldownMonths + ' months.');
+      const limit = isMalayalam ? '5 months' : '6 weeks';
+      showToast('⛔ "' + (song ? song.title : 'This song') + '" was sung on ' + formatDMYLong(recent.date) + ' — cannot add within ' + limit + '.');
       return;
     }
   }
