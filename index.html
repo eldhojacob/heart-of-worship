@@ -22,7 +22,7 @@
   <!-- pdf.js (legacy UMD build so it is available as window.pdfjsLib) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
-  <link rel="stylesheet" href="styles.css?v=57" />
+  <link rel="stylesheet" href="styles.css?v=58" />
 </head>
 <body>
 
@@ -105,6 +105,7 @@
     <div class="modal__actions" style="justify-content:space-between; flex-wrap:wrap; gap:.5rem;">
       <button id="btn-sunday-prev" class="btn btn--outline">⏮ Previous Sundays</button>
       <button id="btn-sunday-move" class="btn btn--primary" hidden>📥 Move to Previous Sunday</button>
+      <button id="btn-sunday-move-to" class="btn btn--outline" hidden>📥 Move to…</button>
       <button id="btn-sunday-clear" class="btn btn--danger" hidden>Clear all</button>
     </div>
   </div>
@@ -145,6 +146,7 @@
         <div class="roster-panel__header-actions">
           <button type="button" id="btn-roster-prev-open" class="btn btn--outline">⏮ Previous Rosters</button>
           <button type="button" id="btn-roster-move" class="btn btn--primary" hidden>📥 Move to Previous Sunday Roster</button>
+          <button type="button" id="btn-roster-move-to" class="btn btn--outline" hidden>📥 Move to…</button>
         </div>
       </div>
       <p id="roster-sunday-date" class="sunday-date"></p>
@@ -516,6 +518,6 @@ A thousand generations...</pre>
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=57"></script>
+  <script type="module" src="app.js?v=58"></script>
 </body>
 </html>

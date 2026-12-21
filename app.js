@@ -212,6 +212,31 @@ function formatDMYLong(iso) {
   const [y, m, d] = iso.split('-');
   return `${Number(d)} ${MONTHS_SHORT[Number(m) - 1] || m} ${y}`;
 }
+// Returns the most recent Sunday BEFORE the upcoming one (last Sunday) as a Date
+function lastSundayDate(from = new Date()) {
+  const d = upcomingSundayDate(from);
+  d.setDate(d.getDate() - 7);
+  return d;
+}
+// The Sunday (yyyy-mm-dd) of the week containing the given ISO date — snaps an
+// arbitrarily picked date back to that week's Sunday so archives stay Sundays.
+function sundayOfISO(iso) {
+  const [y, m, d] = String(iso || '').split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() - dt.getDay());
+  return toISODate(dt);
+}
+// The last `count` Sundays before the upcoming one, newest first
+function recentSundayISOs(count = 4) {
+  const out = [];
+  for (let i = 1; i <= count; i++) {
+    const d = upcomingSundayDate();
+    d.setDate(d.getDate() - 7 * i);
+    out.push(toISODate(d));
+  }
+  return out;
+}
 
 // Permission helpers
 const isLoggedIn = () => !!currentUser;
@@ -509,7 +534,12 @@ function togglePastSundayPicker(card) {
   if (!canEdit()) { showToast('You do not have permission to do this.'); return; }
   const existing = qs('.past-sunday-picker', card);
   if (existing) { existing.remove(); return; }
-  const weeks = sundayHistory.slice().sort((a, b) => (a.date < b.date ? 1 : -1)); // newest first
+  // Archived Sundays plus the last 4 Sundays, so songs can also be added to a
+  // past Sunday that has no archive entry yet.
+  const weeks = [...new Set([
+    ...sundayHistory.map(a => a.date),
+    ...recentSundayISOs(),
+  ])].sort((a, b) => (a < b ? 1 : -1)); // newest first
   if (!weeks.length) { showToast('No previous Sundays yet.'); return; }
   const wrap = document.createElement('div');
   wrap.className = 'past-sunday-picker';
@@ -532,16 +562,13 @@ function togglePastSundayPicker(card) {
 
 async function addSongToPastSunday(songId, date) {
   if (!canEdit()) { showToast('You do not have permission to do this.'); return; }
-  const week = sundayHistory.find(a => a.date === date);
-  if (!week) { showToast('That Sunday could not be found.'); return; }
   const label = formatDMYLong(date);
-  const ids   = Array.isArray(week.songIds) ? week.songIds : [];
+  const week = sundayHistory.find(a => a.date === date);
+  const ids   = week && Array.isArray(week.songIds) ? week.songIds : [];
   if (ids.includes(songId)) { showToast(`Already in ${label}`); return; }
   try {
     await ensureAnonAuthForSunday();
-    const archives = sundayHistory.map(a => a.date === date
-      ? { ...a, songIds: [...(Array.isArray(a.songIds) ? a.songIds : []), songId] }
-      : a);
+    const archives = mergeSongArchive(sundayHistory, date, [songId]);
     await db.collection('config').doc('sundayHistory').set({ archives }, { merge: true });
     showToast(`Added to ${label}`);
   } catch (ex) {
@@ -574,6 +601,8 @@ function renderSunday() {
   clearBtn.hidden = !isAdmin() || songs.length === 0;
   const moveBtn = qs('#btn-sunday-move');
   if (moveBtn) moveBtn.hidden = !isAdmin() || songs.length === 0;
+  const moveToBtn = qs('#btn-sunday-move-to');
+  if (moveToBtn) moveToBtn.hidden = !isAdmin() || songs.length === 0;
 
   const isMalayalam = s => (s.language || '').trim().toLowerCase() === 'malayalam';
   const ml = songs.filter(isMalayalam);
@@ -681,6 +710,72 @@ qs('#btn-sunday-clear').addEventListener('click', async () => {
   }
 });
 
+// Shared archive merge helpers: when an archive already exists for a date,
+// merge into it (songs deduplicated, roster assignments deduplicated by role)
+// instead of overwriting whatever was already filed under that Sunday.
+function mergeSongArchive(history, date, songIds) {
+  const existing = (history || []).find(a => a.date === date);
+  const ids = [...new Set([...(existing && Array.isArray(existing.songIds) ? existing.songIds : []), ...songIds])];
+  return [{ date, songIds: ids }, ...(history || []).filter(a => a.date !== date)]
+    .sort((a, b) => (a.date < b.date ? 1 : -1)) // newest first
+    .slice(0, 52);
+}
+function mergeRosterArchive(history, date, assignments) {
+  const existing = (history || []).find(a => a.date === date);
+  const prev = (existing && Array.isArray(existing.assignments)) ? existing.assignments : [];
+  const byRole = new Map(prev.map(a => [a.roleId, a]));
+  (assignments || []).forEach(a => byRole.set(a.roleId, a)); // current week wins
+  return [{ date, assignments: [...byRole.values()] }, ...(history || []).filter(a => a.date !== date)]
+    .sort((a, b) => (a.date < b.date ? 1 : -1)) // newest first
+    .slice(0, 52);
+}
+
+// Archive the current Upcoming Sunday songs under `date` (a past Sunday),
+// empty the upcoming list and roll the week forward to the next upcoming Sunday.
+async function archiveSongsToDate(date) {
+  await ensureAnonAuthForSunday();
+  const archives = mergeSongArchive(sundayHistory, date, sundayIds);
+  await db.collection('config').doc('sundayHistory').set({ archives }, { merge: true });
+  await db.collection('config').doc('sunday').set({ songIds: [], weekDate: toISODate(upcomingSundayDate()) }, { merge: true });
+}
+
+// Inline "Move to…" picker: quick buttons for the last 4 Sundays plus a free
+// date input. `onPick` receives the chosen Sunday's ISO date.
+function toggleMovePicker(anchorBtn, onPick) {
+  const existing = qs('.move-picker');
+  if (existing) { existing.remove(); return; }
+  const wrap = document.createElement('div');
+  wrap.className = 'move-picker';
+  wrap.innerHTML = `
+    <div class="move-picker__quick">
+      ${recentSundayISOs().map(iso => `<button type="button" class="btn btn--sm btn--outline" data-move-date="${iso}">🗓 ${formatDMYLong(iso)}</button>`).join('')}
+      <button type="button" class="btn btn--sm btn--outline move-picker__custom">📅 Pick date…</button>
+    </div>
+    <input type="date" class="field__input move-picker__date" aria-label="Pick a past Sunday to move to" hidden />`;
+  anchorBtn.parentElement.appendChild(wrap);
+  const dateInput = qs('.move-picker__date', wrap);
+  qsa('[data-move-date]', wrap).forEach(btn => btn.addEventListener('click', () => {
+    wrap.remove();
+    onPick(btn.dataset.moveDate);
+  }));
+  qs('.move-picker__custom', wrap).addEventListener('click', () => {
+    dateInput.hidden = false;
+    dateInput.focus();
+  });
+  dateInput.addEventListener('change', () => {
+    const iso = sundayOfISO(dateInput.value);
+    wrap.remove();
+    if (iso) onPick(iso);
+  });
+  // Close the picker when clicking anywhere outside it (or its toggle button)
+  const onDocDown = e => {
+    if (wrap.contains(e.target) || anchorBtn.contains(e.target)) return;
+    wrap.remove();
+    document.removeEventListener('mousedown', onDocDown);
+  };
+  document.addEventListener('mousedown', onDocDown);
+}
+
 // Move the current Upcoming Sunday songs into Previous Sundays (archive),
 // then empty the upcoming list. The ✓ On Sunday tags clear automatically
 // because the song IDs are removed from config/sunday (live-synced).
@@ -689,14 +784,11 @@ qs('#btn-sunday-move').addEventListener('click', async () => {
   if (!sundayIds.length) { showToast('No songs to move.'); return; }
   if (!confirm('Move all songs from Upcoming Sunday Worship into Previous Sundays?\n\nThe upcoming list will be emptied and these songs become locked (view only).')) return;
   try {
-    await ensureAnonAuthForSunday();
-    // Date to file this worship under: the week it was set for (or today's upcoming Sunday)
-    const archiveDate = sundayWeek || toISODate(upcomingSundayDate());
-    const existing = sundayHistory.filter(a => a.date !== archiveDate);
-    const archives = [{ date: archiveDate, songIds: [...sundayIds] }, ...existing].slice(0, 52);
-    await db.collection('config').doc('sundayHistory').set({ archives }, { merge: true });
-    // Empty the upcoming list and roll the week forward to the next upcoming Sunday
-    await db.collection('config').doc('sunday').set({ songIds: [], weekDate: toISODate(upcomingSundayDate()) }, { merge: true });
+    // File the worship under the Sunday it belongs to: the stored week when that
+    // week is already past, otherwise the most recent past Sunday (last Sunday).
+    const todayUpcoming = toISODate(upcomingSundayDate());
+    const archiveDate = (sundayWeek && sundayWeek < todayUpcoming) ? sundayWeek : toISODate(lastSundayDate());
+    await archiveSongsToDate(archiveDate);
     showToast('Moved to Previous Sundays. Upcoming list is now empty.');
     // Jump the user to the Previous Sundays view so they can see the moved list
     showPrevSundayPanel();
@@ -704,6 +796,23 @@ qs('#btn-sunday-move').addEventListener('click', async () => {
     console.error(ex);
     showToast('Could not move: ' + (ex.message || ex));
   }
+});
+
+// "Move to…" — archive the current Sunday songs under a SPECIFIC past Sunday
+qs('#btn-sunday-move-to').addEventListener('click', () => {
+  if (!isAdmin()) { showToast('Only admins can do this.'); return; }
+  if (!sundayIds.length) { showToast('No songs to move.'); return; }
+  toggleMovePicker(qs('#btn-sunday-move-to'), async date => {
+    if (!confirm(`Move all songs from Upcoming Sunday Worship into the ${formatDMYLong(date)} archive?\n\nThe upcoming list will be emptied.`)) return;
+    try {
+      await archiveSongsToDate(date);
+      showToast(`Moved to ${formatDMYLong(date)}. Upcoming list is now empty.`);
+      showPrevSundayPanel();
+    } catch (ex) {
+      console.error(ex);
+      showToast('Could not move: ' + (ex.message || ex));
+    }
+  });
 });
 
 // ── Worship Roster (Firestore) ──────────────────────────────────────────────
@@ -917,6 +1026,8 @@ function renderRosterSunday() {
 
   const moveBtn = qs('#btn-roster-move');
   if (moveBtn) moveBtn.hidden = !isAdmin() || rosterSunday.assignments.length === 0;
+  const moveToBtn = qs('#btn-roster-move-to');
+  if (moveToBtn) moveToBtn.hidden = !isAdmin() || rosterSunday.assignments.length === 0;
 
   wrap.innerHTML = rosterCardHtml(formatDMY(iso), rosterEntriesFromRoles(rosterRoles, rosterSunday.assignments));
 }
@@ -1199,6 +1310,15 @@ async function removeRosterUser(id) {
   }
 }
 
+// Archive the current upcoming roster under `date` (a past Sunday), empty the
+// upcoming roster and roll the week forward to the next upcoming Sunday.
+async function archiveRosterToDate(date) {
+  await ensureAnonAuthForSunday();
+  const archives = mergeRosterArchive(rosterHistory, date, rosterSunday.assignments);
+  await db.collection('roster').doc('sundayHistory').set({ archives }, { merge: true });
+  await db.collection('roster').doc('sunday').set({ assignments: [], weekDate: toISODate(upcomingSundayDate()) }, { merge: true });
+}
+
 // Move the upcoming Sunday roster into Previous Rosters (archive), then
 // empty the upcoming roster — admin only.
 qs('#btn-roster-move').addEventListener('click', async () => {
@@ -1206,19 +1326,34 @@ qs('#btn-roster-move').addEventListener('click', async () => {
   if (!rosterSunday.assignments.length) { showToast('No assignments to move.'); return; }
   if (!confirm('Move the upcoming Sunday roster into Previous Rosters?\n\nThe upcoming roster will be emptied.')) return;
   try {
-    await ensureAnonAuthForSunday();
-    // Date to file this roster under: the week it was set for (or today's upcoming Sunday)
-    const archiveDate = rosterSunday.weekDate || toISODate(upcomingSundayDate());
-    const archives = [{ date: archiveDate, assignments: [...rosterSunday.assignments] }, ...rosterHistory.filter(a => a.date !== archiveDate)].slice(0, 52);
-    await db.collection('roster').doc('sundayHistory').set({ archives }, { merge: true });
-    // Empty the upcoming roster and roll the week forward to the next upcoming Sunday
-    await db.collection('roster').doc('sunday').set({ assignments: [], weekDate: toISODate(upcomingSundayDate()) }, { merge: true });
+    // File the roster under the Sunday it belongs to: the stored week when that
+    // week is already past, otherwise the most recent past Sunday (last Sunday).
+    const todayUpcoming = toISODate(upcomingSundayDate());
+    const archiveDate = (rosterSunday.weekDate && rosterSunday.weekDate < todayUpcoming) ? rosterSunday.weekDate : toISODate(lastSundayDate());
+    await archiveRosterToDate(archiveDate);
     showToast('Moved to Previous Rosters.');
     showRosterPanel('prev');
   } catch (ex) {
     console.error(ex);
     showToast('Could not move: ' + (ex.message || ex));
   }
+});
+
+// "Move to…" — archive the current roster under a SPECIFIC past Sunday
+qs('#btn-roster-move-to').addEventListener('click', () => {
+  if (!isAdmin()) { showToast('Only admins can do this.'); return; }
+  if (!rosterSunday.assignments.length) { showToast('No assignments to move.'); return; }
+  toggleMovePicker(qs('#btn-roster-move-to'), async date => {
+    if (!confirm(`Move the upcoming Sunday roster into the ${formatDMYLong(date)} archive?\n\nThe upcoming roster will be emptied.`)) return;
+    try {
+      await archiveRosterToDate(date);
+      showToast(`Moved to ${formatDMYLong(date)}.`);
+      showRosterPanel('prev');
+    } catch (ex) {
+      console.error(ex);
+      showToast('Could not move: ' + (ex.message || ex));
+    }
+  });
 });
 
 // ── Firestore subscription ─────────────────────────────────────────────────
