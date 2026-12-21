@@ -319,7 +319,24 @@ body.has-bg::after {
 .btn--sunday:hover { background: var(--color-amber-tint); }
 .btn--sunday.is-on { background: var(--color-amber); color: #fff; border-color: #a07800; }
 /* The Sunday add button is visible to everyone, so show it always */
-.song-card__sunday { display: flex; flex-shrink: 0; }
+.song-card__sunday { display: flex; flex-shrink: 0; gap: .375rem; flex-wrap: wrap; }
+
+/* "+ Past Sunday" button (admin/editor only) — compact, secondary to the ★ button */
+.btn--past-sunday { font-size: .75rem; padding: .2rem .55rem; min-height: 34px; }
+/* Inline past-Sunday picker shown under the card header */
+.past-sunday-picker {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.past-sunday-select {
+  width: auto;
+  min-width: 180px;
+  font-size: .9rem;
+  min-height: 34px;
+  padding: .3rem .45rem;
+}
 
 /* Small X remove button for Sunday list */
 .btn--icon-x {

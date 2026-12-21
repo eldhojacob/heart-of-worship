@@ -205,6 +205,13 @@ function formatDMY(iso) {
   const [y, m, d] = iso.split('-');
   return `${d}/${m}/${y}`;
 }
+// Human-friendly label for past-Sunday pickers/toasts, e.g. "21 Dec 2026"
+const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function formatDMYLong(iso) {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-');
+  return `${Number(d)} ${MONTHS_SHORT[Number(m) - 1] || m} ${y}`;
+}
 
 // Permission helpers
 const isLoggedIn = () => !!currentUser;
@@ -304,11 +311,17 @@ function fullSongCardHtml(song, opts = {}) {
   ].filter(Boolean).join('');
 
   let sundayBtn = '';
+  // "+ Past Sunday" — append this song to one of the archived Sunday lists
+  // (admin/editor only; hidden for public visitors and read-only users).
+  const pastBtn = (sundayMode === 'toggle' && !opts.hideEdit && canEdit())
+    ? `<button class="btn btn--sm btn--outline btn--past-sunday" data-action="past-sunday" aria-label="Add ${song.title} to a past Sunday">🗓 + Past Sunday</button>`
+    : '';
   if (sundayMode === 'toggle') {
     sundayBtn = `<div class="song-card__sunday">
       <button class="btn btn--sm btn--sunday${sundayIds.includes(song.id) ? ' is-on' : ''}" data-action="sunday" aria-label="Toggle Sunday for ${song.title}">
         ${sundayIds.includes(song.id) ? '✓ On Sunday' : '★ Add to Sunday'}
       </button>
+      ${pastBtn}
     </div>`;
   } else if (sundayMode === 'remove') {
     sundayBtn = `<div class="song-card__sunday">
@@ -348,6 +361,7 @@ function wireCardEvents(container) {
     qs('[data-action="delete"]',        card)?.addEventListener('click', e => { e.stopPropagation(); confirmDelete(card.dataset.id); });
     qs('[data-action="sunday"]',        card)?.addEventListener('click', e => { e.stopPropagation(); toggleSunday(card.dataset.id); });
     qs('[data-action="sunday-remove"]', card)?.addEventListener('click', e => { e.stopPropagation(); toggleSunday(card.dataset.id); });
+    qs('[data-action="past-sunday"]',   card)?.addEventListener('click', e => { e.stopPropagation(); togglePastSundayPicker(card); });
     // Chord/Lyrics view buttons
     const viewBtns = qsa('[data-view]', card);
     viewBtns.forEach(btn => {
@@ -482,6 +496,54 @@ async function toggleSunday(id) {
 // at least an anonymous Firebase session when they try.
 async function ensureAnonAuthForSunday() {
   if (!auth.currentUser) await auth.signInAnonymously();
+}
+
+// ── Add a song to a previous Sunday archive (from a song card) ─────────────
+// Shows an inline date picker under the card header listing the archived
+// Sundays (newest first); picking one appends the song to that archive.
+function togglePastSundayPicker(card) {
+  if (!canEdit()) { showToast('You do not have permission to do this.'); return; }
+  const existing = qs('.past-sunday-picker', card);
+  if (existing) { existing.remove(); return; }
+  const weeks = sundayHistory.slice().sort((a, b) => (a.date < b.date ? 1 : -1)); // newest first
+  if (!weeks.length) { showToast('No previous Sundays yet.'); return; }
+  const wrap = document.createElement('div');
+  wrap.className = 'past-sunday-picker';
+  wrap.innerHTML = `<select class="field__input past-sunday-select" aria-label="Choose a past Sunday">
+    <option value="">— choose a Sunday —</option>
+    ${weeks.map(w => `<option value="${w.date}">${formatDMYLong(w.date)}</option>`).join('')}
+  </select>`;
+  qs('.song-card__header', card).appendChild(wrap);
+  wrap.addEventListener('click', e => e.stopPropagation());
+  const sel = qs('select', wrap);
+  sel.addEventListener('click', e => e.stopPropagation());
+  sel.addEventListener('change', e => {
+    e.stopPropagation();
+    const date = sel.value;
+    wrap.remove();
+    if (date) addSongToPastSunday(card.dataset.id, date);
+  });
+  sel.focus();
+}
+
+async function addSongToPastSunday(songId, date) {
+  if (!canEdit()) { showToast('You do not have permission to do this.'); return; }
+  const week = sundayHistory.find(a => a.date === date);
+  if (!week) { showToast('That Sunday could not be found.'); return; }
+  const label = formatDMYLong(date);
+  const ids   = Array.isArray(week.songIds) ? week.songIds : [];
+  if (ids.includes(songId)) { showToast(`Already in ${label}`); return; }
+  try {
+    await ensureAnonAuthForSunday();
+    const archives = sundayHistory.map(a => a.date === date
+      ? { ...a, songIds: [...(Array.isArray(a.songIds) ? a.songIds : []), songId] }
+      : a);
+    await db.collection('config').doc('sundayHistory').set({ archives }, { merge: true });
+    showToast(`Added to ${label}`);
+  } catch (ex) {
+    console.error(ex);
+    showToast('Could not add to past Sunday: ' + (ex.message || ex));
+  }
 }
 
 function sundayCardHtml(song) {
