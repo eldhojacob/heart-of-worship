@@ -506,17 +506,17 @@ body.has-bg::after {
 .song-card__header {
   display: flex;
   align-items: center;
-  gap: .75rem;
-  padding: .75rem 1rem;
+  gap: .5rem;
+  padding: .6rem 1rem;
   cursor: pointer;
   user-select: none;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 .song-card__title {
   font-family: var(--font-serif);
   font-size: 1.0625rem;
   font-weight: 600;
-  flex: 1 1 50%;
+  flex: 1 1 0;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -1046,8 +1046,8 @@ dialog.modal::backdrop { background: rgba(44,36,22,.45); backdrop-filter: blur(2
   .app-header { padding: .625rem .875rem; }
   .app-header__title { font-size: 1.2rem; }
   .toolbar { margin-top: 1rem; }
-  .song-card__title  { font-size: 1rem; flex-basis: 100%; }
-  .song-card__header { gap: .5rem; }
+  .song-card__title  { font-size: 1rem; flex-basis: auto; }
+  .song-card__header { gap: .4rem; }
   .form-grid { grid-template-columns: 1fr; }
   .modal__inner { padding: 1.25rem; }
   /* Make action buttons full-width & stacked on small screens */
