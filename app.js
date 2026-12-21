@@ -596,25 +596,38 @@ function renderSunday() {
   }
 }
 
-// Open / close the Sunday Worship dialog
-qs('#btn-sunday-open').addEventListener('click', () => {
+// Show / hide the inline Sunday Worship panels (no modal)
+function showSundayPanel() {
+  qs('#prev-sunday-panel').hidden = true;
+  qs('#sunday-panel').hidden = false;
+  const btn = qs('#btn-sunday-open');
+  btn.classList.add('is-active');
+  btn.textContent = '✝ Sunday Worship ✕';
   renderSunday();
-  qs('#sunday-modal').showModal();
+}
+function hideSundayPanels() {
+  qs('#sunday-panel').hidden = true;
+  qs('#prev-sunday-panel').hidden = true;
+  const btn = qs('#btn-sunday-open');
+  btn.classList.remove('is-active');
+  btn.textContent = '✝ Sunday Worship';
+}
+function showPrevSundayPanel() {
+  qs('#sunday-panel').hidden = true;
+  qs('#prev-sunday-panel').hidden = false;
+  renderPrevSundays();
+}
+
+// Toggle button: click shows the panel, clicking again hides it
+qs('#btn-sunday-open').addEventListener('click', () => {
+  qs('#sunday-panel').hidden ? showSundayPanel() : hideSundayPanels();
 });
-qs('#btn-sunday-close').addEventListener('click', () => qs('#sunday-modal').close());
+qs('#btn-sunday-close').addEventListener('click', hideSundayPanels);
 
 // Previous Sundays
-qs('#btn-sunday-prev').addEventListener('click', () => {
-  qs('#sunday-modal').close();
-  renderPrevSundays();
-  qs('#prev-sunday-modal').showModal();
-});
-qs('#btn-prev-sunday-close').addEventListener('click', () => qs('#prev-sunday-modal').close());
-qs('#btn-back-to-current').addEventListener('click', () => {
-  qs('#prev-sunday-modal').close();
-  renderSunday();
-  qs('#sunday-modal').showModal();
-});
+qs('#btn-sunday-prev').addEventListener('click', showPrevSundayPanel);
+qs('#btn-prev-sunday-close').addEventListener('click', hideSundayPanels);
+qs('#btn-back-to-current').addEventListener('click', showSundayPanel);
 
 function renderPrevSundays() {
   const wrap = qs('#prev-sunday-list');
@@ -672,9 +685,7 @@ qs('#btn-sunday-move').addEventListener('click', async () => {
     await db.collection('config').doc('sunday').set({ songIds: [], weekDate: toISODate(upcomingSundayDate()) }, { merge: true });
     showToast('Moved to Previous Sundays. Upcoming list is now empty.');
     // Jump the user to the Previous Sundays view so they can see the moved list
-    qs('#sunday-modal').close();
-    renderPrevSundays();
-    qs('#prev-sunday-modal').showModal();
+    showPrevSundayPanel();
   } catch (ex) {
     console.error(ex);
     showToast('Could not move: ' + (ex.message || ex));
@@ -798,8 +809,8 @@ qs('#btn-roster-roles-back').addEventListener('click', () => showRosterPanel('su
 qs('#btn-roster-users-back').addEventListener('click', () => showRosterPanel('sunday'));
 qs('#btn-roster-prepare-back').addEventListener('click', () => showRosterPanel('sunday'));
 qs('#btn-roster-copy-sunday').addEventListener('click', () => {
-  renderSunday();
-  qs('#sunday-modal').showModal();
+  switchSection('songs');
+  showSundayPanel();
 });
 
 // ── Roster display helpers (grouped card layout) ────────────────────────────

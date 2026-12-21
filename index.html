@@ -22,7 +22,7 @@
   <!-- pdf.js (legacy UMD build so it is available as window.pdfjsLib) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
-  <link rel="stylesheet" href="styles.css?v=53" />
+  <link rel="stylesheet" href="styles.css?v=54" />
 </head>
 <body>
 
@@ -73,6 +73,44 @@
       <button id="btn-show-songs" class="btn btn--outline action-btn" aria-expanded="false">📋 Show all songs</button>
       <button id="btn-add-song" class="btn btn--outline action-btn" hidden>+ Add Song</button>
       <button id="btn-import-song" class="btn btn--outline action-btn" hidden>⬆ Import</button>
+    </div>
+  </div>
+
+  <!-- Upcoming Sunday Worship (inline panel) -->
+  <div id="sunday-panel" class="sunday-panel" hidden>
+    <div class="roster-panel__header">
+      <h2 class="roster-panel__title">✝ Upcoming Sunday Worship</h2>
+      <button type="button" id="btn-sunday-close" class="btn btn--outline btn--sm">✕ Close</button>
+    </div>
+    <p id="sunday-date" class="sunday-date"></p>
+    <div id="sunday-roster-summary" class="sunday-roster-summary"></div>
+
+    <div class="sunday-group" id="sunday-group-malayalam">
+      <h3 class="sunday-subtitle">🕊 Malayalam</h3>
+      <div id="sunday-list-malayalam" class="song-list song-list--embedded"></div>
+    </div>
+
+    <div class="sunday-group" id="sunday-group-english">
+      <h3 class="sunday-subtitle">🕊 English</h3>
+      <div id="sunday-list-english" class="song-list song-list--embedded"></div>
+    </div>
+
+    <div class="modal__actions" style="justify-content:space-between; flex-wrap:wrap; gap:.5rem;">
+      <button id="btn-sunday-prev" class="btn btn--outline">⏮ Previous Sundays</button>
+      <button id="btn-sunday-move" class="btn btn--primary" hidden>📥 Move to Previous Sunday</button>
+      <button id="btn-sunday-clear" class="btn btn--danger" hidden>Clear all</button>
+    </div>
+  </div>
+
+  <!-- Previous Sunday Worship (inline panel) -->
+  <div id="prev-sunday-panel" class="sunday-panel" hidden>
+    <div class="roster-panel__header">
+      <h2 class="roster-panel__title">⏮ Previous Sunday Worship</h2>
+      <button type="button" id="btn-prev-sunday-close" class="btn btn--outline btn--sm">✕ Close</button>
+    </div>
+    <div id="prev-sunday-list" class="prev-sunday-list"></div>
+    <div class="modal__actions" style="justify-content:flex-start;">
+      <button id="btn-back-to-current" class="btn btn--outline">↩ Back to upcoming</button>
     </div>
   </div>
 
@@ -164,48 +202,6 @@
       <div id="roster-user-list" class="roster-list"></div>
     </div>
   </section>
-
-  <!-- Upcoming Sunday Worship dialog -->
-  <dialog id="sunday-modal" class="modal modal--wide" aria-modal="true" aria-labelledby="sunday-title">
-    <div class="modal__inner">
-      <div class="settings-header">
-        <h2 id="sunday-title" class="modal__title">✝ Upcoming Sunday Worship</h2>
-        <button type="button" id="btn-sunday-close" class="input-toggle" aria-label="Close">✕</button>
-      </div>
-      <p id="sunday-date" class="sunday-date"></p>
-      <div id="sunday-roster-summary" class="sunday-roster-summary"></div>
-
-      <div class="sunday-group" id="sunday-group-malayalam">
-        <h3 class="sunday-subtitle">🕊 Malayalam</h3>
-        <div id="sunday-list-malayalam" class="song-list song-list--embedded"></div>
-      </div>
-
-      <div class="sunday-group" id="sunday-group-english">
-        <h3 class="sunday-subtitle">🕊 English</h3>
-        <div id="sunday-list-english" class="song-list song-list--embedded"></div>
-      </div>
-
-      <div class="modal__actions" style="justify-content:space-between; flex-wrap:wrap; gap:.5rem;">
-        <button id="btn-sunday-prev" class="btn btn--outline">⏮ Previous Sundays</button>
-        <button id="btn-sunday-move" class="btn btn--primary" hidden>📥 Move to Previous Sunday</button>
-        <button id="btn-sunday-clear" class="btn btn--danger" hidden>Clear all</button>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- Previous Sunday Worship dialog -->
-  <dialog id="prev-sunday-modal" class="modal modal--wide" aria-modal="true" aria-labelledby="prev-sunday-title">
-    <div class="modal__inner">
-      <div class="settings-header">
-        <h2 id="prev-sunday-title" class="modal__title">⏮ Previous Sunday Worship</h2>
-        <button type="button" id="btn-prev-sunday-close" class="input-toggle" aria-label="Close">✕</button>
-      </div>
-      <div id="prev-sunday-list" class="prev-sunday-list"></div>
-      <div class="modal__actions" style="justify-content:flex-start;">
-        <button id="btn-back-to-current" class="btn btn--outline">↩ Back to upcoming</button>
-      </div>
-    </div>
-  </dialog>
 
   <!-- Login modal -->
   <dialog id="login-modal" class="modal" aria-modal="true" aria-labelledby="login-title">
@@ -513,6 +509,6 @@ A thousand generations...</pre>
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=53"></script>
+  <script type="module" src="app.js?v=54"></script>
 </body>
 </html>
