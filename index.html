@@ -22,7 +22,7 @@
   <!-- pdf.js (legacy UMD build so it is available as window.pdfjsLib) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
-  <link rel="stylesheet" href="styles.css?v=45" />
+  <link rel="stylesheet" href="styles.css?v=46" />
 </head>
 <body>
 
@@ -36,9 +36,16 @@
         <button id="btn-settings" class="btn btn--ghost btn--icon" aria-label="Settings" hidden>⚙</button>
         <button id="btn-logout-header" class="btn btn--ghost" aria-label="Log out" hidden>Logout</button>
       </div>
+      <nav class="app-tabs" role="tablist" aria-label="Main sections">
+        <button type="button" id="tab-songs" class="app-tabs__tab is-active" role="tab" aria-selected="true">Worship Songs</button>
+        <button type="button" id="tab-roster" class="app-tabs__tab" role="tab" aria-selected="false">Worship Roster</button>
+      </nav>
       <input id="bg-file-input" type="file" accept="image/*" hidden />
     </div>
   </header>
+
+  <!-- Worship Songs -->
+  <section id="songs-section" class="app-section">
 
   <!-- Search + Filter bar (full width) -->
   <div class="toolbar" role="search">
@@ -65,6 +72,78 @@
 
   <!-- Song list -->
   <main id="song-list" class="song-list" aria-live="polite" aria-label="Song list" hidden></main>
+
+  </section>
+
+  <!-- Worship Roster -->
+  <section id="roster-section" class="app-section" hidden>
+    <!-- Roster action buttons -->
+    <div class="toolbar">
+      <div id="roster-action-row" class="action-row">
+        <button type="button" id="btn-roster-sunday" class="btn btn--primary action-btn">🗓 Sunday Worship Roster</button>
+        <button type="button" id="btn-roster-roles" class="btn btn--outline action-btn" hidden>✎ Add/Edit Roles</button>
+        <button type="button" id="btn-roster-users" class="btn btn--outline action-btn" hidden>👤 Add/Edit Users</button>
+      </div>
+    </div>
+
+    <!-- Upcoming Sunday worship roster -->
+    <div id="roster-sunday-panel" class="roster-panel">
+      <div class="roster-panel__header">
+        <h2 class="roster-panel__title">🗓 Upcoming Sunday Worship Roster</h2>
+        <div class="roster-panel__header-actions">
+          <button type="button" id="btn-roster-prev-open" class="btn btn--outline">⏮ Previous Rosters</button>
+          <button type="button" id="btn-roster-move" class="btn btn--primary" hidden>📥 Move to Previous Sunday Roster</button>
+        </div>
+      </div>
+      <p id="roster-sunday-date" class="sunday-date"></p>
+      <div id="roster-assignment-list" class="roster-list"></div>
+    </div>
+
+    <!-- Previous Sunday rosters -->
+    <div id="roster-prev-panel" class="roster-panel" hidden>
+      <div class="roster-panel__header">
+        <h2 class="roster-panel__title">⏮ Previous Sunday Rosters</h2>
+        <button type="button" id="btn-roster-prev-back" class="btn btn--outline">↩ Back to upcoming roster</button>
+      </div>
+      <div id="roster-prev-list" class="roster-prev-list"></div>
+    </div>
+
+    <!-- Add/Edit roles -->
+    <div id="roster-roles-panel" class="roster-panel" hidden>
+      <div class="roster-panel__header">
+        <h2 class="roster-panel__title">✎ Add/Edit Roles</h2>
+        <button type="button" id="btn-roster-roles-back" class="btn btn--outline">↩ Back to roster</button>
+      </div>
+      <form id="roster-role-form">
+        <label class="field">
+          <span class="field__label">New role name</span>
+          <input id="roster-role-name" class="field__input" type="text" maxlength="80" required />
+        </label>
+        <div class="modal__actions" style="justify-content:flex-start;">
+          <button type="submit" class="btn btn--primary">+ Add Role</button>
+        </div>
+      </form>
+      <div id="roster-role-list" class="roster-list"></div>
+    </div>
+
+    <!-- Add/Edit users (roster members) -->
+    <div id="roster-users-panel" class="roster-panel" hidden>
+      <div class="roster-panel__header">
+        <h2 class="roster-panel__title">👤 Add/Edit Users (Roster Members)</h2>
+        <button type="button" id="btn-roster-users-back" class="btn btn--outline">↩ Back to roster</button>
+      </div>
+      <form id="roster-user-form">
+        <label class="field">
+          <span class="field__label">New roster member name</span>
+          <input id="roster-user-name" class="field__input" type="text" maxlength="80" required />
+        </label>
+        <div class="modal__actions" style="justify-content:flex-start;">
+          <button type="submit" class="btn btn--primary">+ Add User</button>
+        </div>
+      </form>
+      <div id="roster-user-list" class="roster-list"></div>
+    </div>
+  </section>
 
   <!-- Upcoming Sunday Worship dialog -->
   <dialog id="sunday-modal" class="modal modal--wide" aria-modal="true" aria-labelledby="sunday-title">
@@ -413,6 +492,6 @@ A thousand generations...</pre>
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=45"></script>
+  <script type="module" src="app.js?v=46"></script>
 </body>
 </html>
