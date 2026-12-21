@@ -451,6 +451,7 @@ body.has-bg::after {
 .roster-group__row { display: flex; align-items: baseline; gap: .5rem; font-size: .85rem; line-height: 1.4; }
 .roster-group__slot { font-weight: 700; color: var(--color-green); min-width: 1.75rem; }
 .roster-group__person { color: var(--color-ink); }
+.roster-wl-tag { font-size: .7rem; font-weight: 700; color: var(--color-green); background: var(--color-green-tint); border-radius: 4px; padding: .05rem .3rem; margin-left: .2rem; vertical-align: middle; }
 .roster-support-item { display: flex; flex-direction: column; gap: .05rem; padding: .2rem 0; border-bottom: 1px dashed var(--color-border); }
 .roster-support-item:last-child { border-bottom: none; }
 .roster-support-item__role {
