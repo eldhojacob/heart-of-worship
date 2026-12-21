@@ -528,14 +528,14 @@ function renderSunday() {
   if (rosterSummary) {
     rosterSummary.innerHTML = `<div class="sunday-roster-summary__heading">🗓 Sunday Worship Roster</div>` +
       (rosterRoles.length
-        ? rosterRoles.map(role => {
+        ? '<ol class="roster-text-list">' + rosterRoles.map(role => {
             const a = rosterSunday.assignments.find(x => x.roleId === role.id);
             const person = a && a.userName
               ? escapeHtml(a.userName)
-              : '<span class="sunday-roster-summary__person--none">— Unassigned —</span>';
-            return `<div class="sunday-roster-summary__row"><span class="sunday-roster-summary__role">${escapeHtml(role.name)}</span><span>${person}</span></div>`;
-          }).join('')
-        : '<div class="sunday-roster-summary__row"><span class="sunday-roster-summary__person--none">No roster roles defined yet.</span></div>');
+              : '<span class="roster-text-list__none">— Unassigned —</span>';
+            return `<li><span class="roster-text-list__role">${escapeHtml(role.name)}</span> — ${person}</li>`;
+          }).join('') + '</ol>'
+        : '<span class="sunday-roster-summary__person--none">No roster roles defined yet.</span>');
   }
 }
 
@@ -731,7 +731,7 @@ function renderRosterSunday() {
 
   // Show the upcoming Sunday's date
   const iso = rosterSunday.weekDate || toISODate(upcomingSundayDate());
-  dateEl.textContent = '📅 ' + formatDMY(iso);
+  dateEl.textContent = '🗓 Roster for Sunday: ' + formatDMY(iso);
 
   const moveBtn = qs('#btn-roster-move');
   if (moveBtn) moveBtn.hidden = !isAdmin() || rosterSunday.assignments.length === 0;
@@ -741,16 +741,13 @@ function renderRosterSunday() {
     wrap.innerHTML = '<p class="sunday-empty">No roles yet. Add roles under Add/Edit Roles.</p>';
     return;
   }
-  wrap.innerHTML = rosterRoles.map(role => {
+  wrap.innerHTML = '<ol class="roster-text-list">' + rosterRoles.map(role => {
     const a = rosterSunday.assignments.find(x => x.roleId === role.id);
     const person = (a && a.userName)
-      ? `<span class="roster-row__person">${escapeHtml(a.userName)}</span>`
-      : '<span class="roster-row__person roster-row__person--none">— Unassigned —</span>';
-    return `<div class="roster-row">
-      <span class="roster-row__role">${escapeHtml(role.name)}</span>
-      ${person}
-    </div>`;
-  }).join('');
+      ? escapeHtml(a.userName)
+      : '<span class="roster-text-list__none">— Unassigned —</span>';
+    return `<li><span class="roster-text-list__role">${escapeHtml(role.name)}</span> — ${person}</li>`;
+  }).join('') + '</ol>';
 }
 
 // ── Render: prepare roster (assignment editor) ──────────────────────────────
@@ -797,10 +794,11 @@ function renderRosterPrev() {
     .map(week => {
       const assigns = Array.isArray(week.assignments) ? week.assignments : [];
       const body = assigns.length
-        ? assigns.map(a => `<div class="roster-prev-assign"><span class="roster-prev-assign__role">${escapeHtml(a.roleName || '')}</span><span>${escapeHtml(a.userName || '')}</span></div>`).join('')
+        ? '<ol class="roster-text-list">' + assigns.map(a =>
+            `<li><span class="roster-text-list__role">${escapeHtml(a.roleName || '')}</span> — ${escapeHtml(a.userName || '')}</li>`).join('') + '</ol>'
         : '<p class="sunday-empty">No roles recorded.</p>';
-      return `<div class="prev-week">
-        <div class="prev-week__date">📅 ${formatDMY(week.date)}</div>
+      return `<div class="roster-text-note">
+        <div class="roster-text-note__date">🗓 Roster for Sunday: ${formatDMY(week.date)}</div>
         ${body}
       </div>`;
     }).join('');

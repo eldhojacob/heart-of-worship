@@ -353,8 +353,20 @@ body.has-bg::after {
 .roster-row__person--none { font-style: italic; color: var(--color-ink-light); }
 .roster-row__actions { display: flex; gap: .375rem; flex-wrap: wrap; }
 .roster-assign-controls { display: flex; align-items: center; gap: .375rem; flex-wrap: wrap; }
-.roster-prev-assign { font-size: .85rem; padding: .15rem 0; display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
-.roster-prev-assign__role { font-weight: 600; color: var(--color-green); }
+/* Sunday roster: compact plain-text note list (no borders, no cards) */
+#roster-sunday-date { font-size: .85rem; margin: -.5rem 0 .25rem; }
+.roster-text-list {
+  margin: 0; padding-left: 1.6rem;
+  font-size: .875rem; line-height: 1.5;
+  color: var(--color-ink);
+}
+.roster-text-list li { margin: 0; padding: 0; }
+.roster-text-list__role { font-weight: 600; color: var(--color-green); }
+.roster-text-list__none { font-style: italic; color: var(--color-ink-light); }
+/* Previous rosters: compact text notes */
+.roster-prev-list { gap: .5rem; }
+.roster-text-note { display: flex; flex-direction: column; gap: .15rem; }
+.roster-text-note__date { font-size: .85rem; font-weight: 600; color: var(--color-green); }
 /* Prepare Roster: 2-column assignment grid */
 .roster-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
 .roster-assign-card {
@@ -370,9 +382,7 @@ body.has-bg::after {
   border-radius: var(--radius-sm); padding: .6rem .8rem;
   display: flex; flex-direction: column; gap: .25rem; margin: .5rem 0 .25rem;
 }
-.sunday-roster-summary__heading { font-size: .9rem; font-weight: 700; color: var(--color-green); }
-.sunday-roster-summary__row { display: flex; gap: .5rem; font-size: .85rem; flex-wrap: wrap; align-items: baseline; }
-.sunday-roster-summary__role { font-weight: 600; color: var(--color-green); min-width: 130px; }
+.sunday-roster-summary__heading { font-size: .85rem; font-weight: 700; color: var(--color-green); }
 .sunday-roster-summary__person--none { font-style: italic; color: var(--color-ink-light); }
 
 /* ── Song card ───────────────────────────────────────────────────────────── */
