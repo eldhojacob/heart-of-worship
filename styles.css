@@ -371,8 +371,11 @@ body.has-bg::after {
   margin-bottom: .6rem;
   border-bottom: 1px solid var(--color-border);
 }
-.roster-card__body { display: grid; grid-template-columns: 42fr 58fr; gap: 1.5rem; align-items: start; }
-.roster-col { display: flex; flex-direction: column; gap: .6rem; min-width: 0; align-self: start; }
+.roster-card__body { display: grid; grid-template-columns: 42fr 58fr; gap: 1.5rem; }
+.roster-col { display: flex; flex-direction: column; min-width: 0; }
+.roster-col--teams   { gap: 0; justify-content: space-between; align-self: stretch; }
+.roster-col--teams .roster-group { flex: 1; justify-content: flex-start; gap: .2rem; }
+.roster-col--support { gap: .6rem; align-self: start; }
 .roster-group { display: flex; flex-direction: column; gap: .2rem; }
 .roster-group__title {
   font-family: var(--font-serif);
