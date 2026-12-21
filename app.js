@@ -1082,12 +1082,14 @@ function rosterCardHtml(dateLabel, entries, removeBtn = '') {
 // Tiny grouped summary for the Sunday Worship songs modal (single compact block)
 function rosterSummaryCompactHtml(entries) {
   const { malayalam, english, support } = splitRosterEntries(entries);
-  const line = (label, rows) => rows.length
-    ? `<div class="roster-summary-compact__line"><span class="roster-summary-compact__label">${label}</span>${rows.map(r => `${escapeHtml(r.label)} ${escapeHtml(r.person)}`).join(' · ')}</div>`
+  const groupLines = (label, rows) => rows.length
+    ? `<div class="roster-summary-compact__line"><span class="roster-summary-compact__label">${label}</span></div>`
+      + rows.map(r => `<div class="roster-summary-compact__line roster-summary-compact__line--indent">${escapeHtml(r.label)} — ${escapeHtml(r.person)}</div>`).join('')
     : '';
-  const supportText = support.map(s => `<strong>${escapeHtml(s.label)}</strong>: ${escapeHtml(s.person)}`).join(' · ');
-  const html = line('Malayalam', malayalam) + line('English', english)
-    + (supportText ? `<div class="roster-summary-compact__line">${supportText}</div>` : '');
+  const supportLines = support.map(s =>
+    `<div class="roster-summary-compact__line"><strong>${escapeHtml(s.label)}:</strong> ${escapeHtml(s.person)}</div>`
+  ).join('');
+  const html = groupLines('Malayalam', malayalam) + groupLines('English', english) + supportLines;
   return html ? `<div class="roster-summary-compact">${html}</div>` : '';
 }
 

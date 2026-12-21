@@ -465,6 +465,7 @@ body.has-bg::after {
 /* Compact grouped summary inside the Sunday Worship songs modal */
 .roster-summary-compact { display: flex; flex-direction: column; gap: .15rem; font-size: .72rem; line-height: 1.45; color: var(--color-ink); }
 .roster-summary-compact__line { min-width: 0; }
+.roster-summary-compact__line--indent { padding-left: .6rem; color: var(--color-ink-light); }
 .roster-summary-compact__label { font-weight: 700; color: var(--color-green); margin-right: .35rem; }
 /* Previous rosters: one white roster card per archived week */
 .roster-prev-list { gap: .75rem; }
