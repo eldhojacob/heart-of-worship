@@ -522,6 +522,21 @@ function renderSunday() {
 
   wireCardEvents(mlWrap);
   wireCardEvents(enWrap);
+
+  // Compact read-only roster summary (populated on every render/open)
+  const rosterSummary = qs('#sunday-roster-summary');
+  if (rosterSummary) {
+    rosterSummary.innerHTML = `<div class="sunday-roster-summary__heading">🗓 Sunday Worship Roster</div>` +
+      (rosterRoles.length
+        ? rosterRoles.map(role => {
+            const a = rosterSunday.assignments.find(x => x.roleId === role.id);
+            const person = a && a.userName
+              ? escapeHtml(a.userName)
+              : '<span class="sunday-roster-summary__person--none">— Unassigned —</span>';
+            return `<div class="sunday-roster-summary__row"><span class="sunday-roster-summary__role">${escapeHtml(role.name)}</span><span>${person}</span></div>`;
+          }).join('')
+        : '<div class="sunday-roster-summary__row"><span class="sunday-roster-summary__person--none">No roster roles defined yet.</span></div>');
+  }
 }
 
 // Open / close the Sunday Worship dialog
@@ -615,12 +630,12 @@ qs('#btn-sunday-move').addEventListener('click', async () => {
 // roster/sunday      → { weekDate: 'yyyy-mm-dd', assignments: [ { roleId, roleName, userId, userName } ] }
 // roster/sundayHistory → { archives: [ { date, assignments } ] } (newest first, capped at 52)
 db.collection('roster').doc('roles').onSnapshot(
-  snap => { rosterRoles = (snap.exists && Array.isArray(snap.data().roles)) ? snap.data().roles : []; renderRosterRoles(); },
+  snap => { rosterRoles = (snap.exists && Array.isArray(snap.data().roles)) ? snap.data().roles : []; renderRosterRoles(); renderRosterPrepare(); },
   err  => console.error('roster roles listener error:', err)
 );
 
 db.collection('roster').doc('users').onSnapshot(
-  snap => { rosterUsers = (snap.exists && Array.isArray(snap.data().users)) ? snap.data().users : []; renderRosterUsers(); renderRosterSunday(); },
+  snap => { rosterUsers = (snap.exists && Array.isArray(snap.data().users)) ? snap.data().users : []; renderRosterUsers(); renderRosterPrepare(); renderRosterSunday(); },
   err  => console.error('roster users listener error:', err)
 );
 
@@ -633,6 +648,8 @@ db.collection('roster').doc('sunday').onSnapshot(
     };
     maybeArchivePastRoster();   // auto-roll the week if it's in the past
     renderRosterSunday();
+    renderRosterPrepare();
+    renderSunday();
   },
   err => console.error('roster sunday listener error:', err)
 );
@@ -675,6 +692,7 @@ async function maybeArchivePastRoster() {
 function showRosterPanel(which) {
   const panels = {
     sunday: '#roster-sunday-panel',
+    prepare:'#roster-prepare-panel',
     prev:   '#roster-prev-panel',
     roles:  '#roster-roles-panel',
     users:  '#roster-users-panel',
@@ -686,17 +704,24 @@ function showRosterPanel(which) {
   if (which === 'prev') renderRosterPrev();
   else if (which === 'roles') renderRosterRoles();
   else if (which === 'users') renderRosterUsers();
+  else if (which === 'prepare') renderRosterPrepare();
   else renderRosterSunday();
 }
 
 // Roster toolbar + panel back buttons
 qs('#btn-roster-sunday').addEventListener('click', () => showRosterPanel('sunday'));
+qs('#btn-roster-prepare').addEventListener('click', () => showRosterPanel('prepare'));
 qs('#btn-roster-roles').addEventListener('click', () => showRosterPanel('roles'));
 qs('#btn-roster-users').addEventListener('click', () => showRosterPanel('users'));
 qs('#btn-roster-prev-open').addEventListener('click', () => showRosterPanel('prev'));
 qs('#btn-roster-prev-back').addEventListener('click', () => showRosterPanel('sunday'));
 qs('#btn-roster-roles-back').addEventListener('click', () => showRosterPanel('sunday'));
 qs('#btn-roster-users-back').addEventListener('click', () => showRosterPanel('sunday'));
+qs('#btn-roster-prepare-back').addEventListener('click', () => showRosterPanel('sunday'));
+qs('#btn-roster-copy-sunday').addEventListener('click', () => {
+  renderSunday();
+  qs('#sunday-modal').showModal();
+});
 
 // ── Render: upcoming Sunday roster ─────────────────────────────────────────
 function renderRosterSunday() {
@@ -716,37 +741,45 @@ function renderRosterSunday() {
     wrap.innerHTML = '<p class="sunday-empty">No roles yet. Add roles under Add/Edit Roles.</p>';
     return;
   }
-  const manage = canManageRoster();
   wrap.innerHTML = rosterRoles.map(role => {
     const a = rosterSunday.assignments.find(x => x.roleId === role.id);
     const person = (a && a.userName)
       ? `<span class="roster-row__person">${escapeHtml(a.userName)}</span>`
       : '<span class="roster-row__person roster-row__person--none">— Unassigned —</span>';
-    return `<div class="roster-row" data-assign-row="${role.id}">
+    return `<div class="roster-row">
       <span class="roster-row__role">${escapeHtml(role.name)}</span>
       ${person}
-      ${manage ? `<div class="roster-row__actions"><button class="btn btn--sm btn--outline" data-assign-role="${role.id}">Assign</button></div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+// ── Render: prepare roster (assignment editor) ──────────────────────────────
+function renderRosterPrepare() {
+  const dateEl = qs('#roster-prepare-date');
+  const wrap   = qs('#roster-prepare-list');
+  if (!dateEl || !wrap) return;
+
+  // Show the upcoming Sunday's date
+  const iso = rosterSunday.weekDate || toISODate(upcomingSundayDate());
+  dateEl.textContent = '📅 ' + formatDMY(iso);
+
+  if (!rosterRoles.length) {
+    wrap.innerHTML = '<p class="sunday-empty">No roles yet. Add roles under Add/Edit Roles.</p>';
+    return;
+  }
+  wrap.innerHTML = rosterRoles.map(role => {
+    const current = rosterSunday.assignments.find(x => x.roleId === role.id);
+    return `<div class="roster-assign-card" data-prepare-row="${role.id}">
+      <span class="roster-assign-card__role">${escapeHtml(role.name)}</span>
+      <select class="roster-prepare-select field__input" data-prepare-select="${role.id}"${canManageRoster() ? '' : ' disabled'}>
+        <option value="">— Unassigned —</option>
+        ${rosterUsers.map(u => `<option value="${u.id}"${current && current.userId === u.id ? ' selected' : ''}>${escapeHtml(u.name)}</option>`).join('')}
+      </select>
     </div>`;
   }).join('');
 
-  qsa('[data-assign-role]', wrap).forEach(btn => {
-    btn.addEventListener('click', () => {
-      const roleId = btn.dataset.assignRole;
-      const row = qs(`[data-assign-row="${roleId}"]`, wrap);
-      const role = rosterRoles.find(r => r.id === roleId);
-      if (!row || !role) return;
-      const actions = qs('.roster-row__actions', row);
-      if (!actions) return;
-      const current = rosterSunday.assignments.find(x => x.roleId === roleId);
-      actions.innerHTML = `<div class="roster-assign-controls">
-        <select class="roster-assign-select field__input" style="max-width:220px;">
-          <option value="">— none —</option>
-          ${rosterUsers.map(u => `<option value="${u.id}"${current && current.userId === u.id ? ' selected' : ''}>${escapeHtml(u.name)}</option>`).join('')}
-        </select>
-        <button class="btn btn--sm btn--primary" data-assign-confirm="${role.id}">✓ Save</button>
-      </div>`;
-      qs('[data-assign-confirm]', actions).addEventListener('click', () => setRosterAssignment(roleId));
-    });
+  qsa('[data-prepare-select]', wrap).forEach(sel => {
+    sel.addEventListener('change', () => setRosterAssignment(sel.dataset.prepareSelect, sel.value));
   });
 }
 
@@ -866,11 +899,8 @@ async function saveRosterUsers(next) {
   rosterUsers = next;
 }
 
-async function setRosterAssignment(roleId) {
+async function setRosterAssignment(roleId, userId) {
   if (!canManageRoster()) { showToast('You do not have permission to assign roles.'); return; }
-  const row = qs(`[data-assign-row="${roleId}"]`);
-  const sel = row ? qs('.roster-assign-select', row) : null;
-  const userId = sel ? sel.value : '';
   const role = rosterRoles.find(r => r.id === roleId);
   const user = rosterUsers.find(u => u.id === userId);
   const prev = rosterSunday.assignments;
@@ -1092,6 +1122,8 @@ function applyPermissionUI() {
 
   // Roster management buttons (Assign/Edit/Remove stay gated per render)
   const rosterAllowed = canManageRoster();
+  qs('#btn-roster-prepare').hidden = !rosterAllowed;
+  qs('#btn-roster-copy-sunday').hidden = !rosterAllowed;
   qs('#btn-roster-roles').hidden = !rosterAllowed;
   qs('#btn-roster-users').hidden = !rosterAllowed;
 
@@ -1099,6 +1131,7 @@ function applyPermissionUI() {
   applyFilters();
   if (typeof renderSunday === 'function') renderSunday();
   renderRosterSunday();
+  renderRosterPrepare();
   renderRosterRoles();
   renderRosterUsers();
 }

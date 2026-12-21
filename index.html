@@ -22,7 +22,7 @@
   <!-- pdf.js (legacy UMD build so it is available as window.pdfjsLib) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
-  <link rel="stylesheet" href="styles.css?v=47" />
+  <link rel="stylesheet" href="styles.css?v=48" />
 </head>
 <body>
 
@@ -87,6 +87,7 @@
     <div class="toolbar">
       <div id="roster-action-row" class="action-row">
         <button type="button" id="btn-roster-sunday" class="btn btn--primary action-btn">🗓 Sunday Worship Roster</button>
+        <button type="button" id="btn-roster-prepare" class="btn btn--outline action-btn" hidden>✍ Prepare Roster</button>
         <button type="button" id="btn-roster-roles" class="btn btn--outline action-btn" hidden>✎ Add/Edit Roles</button>
         <button type="button" id="btn-roster-users" class="btn btn--outline action-btn" hidden>👤 Add/Edit Users</button>
       </div>
@@ -103,6 +104,19 @@
       </div>
       <p id="roster-sunday-date" class="sunday-date"></p>
       <div id="roster-assignment-list" class="roster-list"></div>
+    </div>
+
+    <!-- Prepare roster (assignment editor) -->
+    <div id="roster-prepare-panel" class="roster-panel" hidden>
+      <div class="roster-panel__header">
+        <h2 class="roster-panel__title">✍ Prepare Sunday Worship Roster</h2>
+        <div class="roster-panel__header-actions">
+          <button type="button" id="btn-roster-copy-sunday" class="btn btn--primary" hidden>📋 Copy to Sunday Worship</button>
+          <button type="button" id="btn-roster-prepare-back" class="btn btn--outline">↩ Back to upcoming roster</button>
+        </div>
+      </div>
+      <p id="roster-prepare-date" class="sunday-date"></p>
+      <div id="roster-prepare-list" class="roster-grid"></div>
     </div>
 
     <!-- Previous Sunday rosters -->
@@ -159,6 +173,7 @@
         <button type="button" id="btn-sunday-close" class="input-toggle" aria-label="Close">✕</button>
       </div>
       <p id="sunday-date" class="sunday-date"></p>
+      <div id="sunday-roster-summary" class="sunday-roster-summary"></div>
 
       <div class="sunday-group" id="sunday-group-malayalam">
         <h3 class="sunday-subtitle">🕊 Malayalam</h3>
@@ -498,6 +513,6 @@ A thousand generations...</pre>
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=47"></script>
+  <script type="module" src="app.js?v=48"></script>
 </body>
 </html>

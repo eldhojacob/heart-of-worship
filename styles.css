@@ -355,6 +355,25 @@ body.has-bg::after {
 .roster-assign-controls { display: flex; align-items: center; gap: .375rem; flex-wrap: wrap; }
 .roster-prev-assign { font-size: .85rem; padding: .15rem 0; display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
 .roster-prev-assign__role { font-weight: 600; color: var(--color-green); }
+/* Prepare Roster: 2-column assignment grid */
+.roster-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
+.roster-assign-card {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .45rem .7rem; background: #fff; border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm); flex-wrap: wrap;
+}
+.roster-assign-card__role { font-weight: 600; color: var(--color-green); min-width: 0; }
+.roster-prepare-select { width: auto; min-width: 150px; max-width: 60%; flex: 0 1 200px; font-size: .9rem; min-height: 34px; padding: .3rem .45rem; }
+/* Sunday modal: compact read-only roster summary */
+.sunday-roster-summary {
+  border: 1px solid var(--color-green); background: var(--color-green-tint);
+  border-radius: var(--radius-sm); padding: .6rem .8rem;
+  display: flex; flex-direction: column; gap: .25rem; margin: .5rem 0 .25rem;
+}
+.sunday-roster-summary__heading { font-size: .9rem; font-weight: 700; color: var(--color-green); }
+.sunday-roster-summary__row { display: flex; gap: .5rem; font-size: .85rem; flex-wrap: wrap; align-items: baseline; }
+.sunday-roster-summary__role { font-weight: 600; color: var(--color-green); min-width: 130px; }
+.sunday-roster-summary__person--none { font-style: italic; color: var(--color-ink-light); }
 
 /* ── Song card ───────────────────────────────────────────────────────────── */
 .song-card {
@@ -922,6 +941,8 @@ dialog.modal::backdrop { background: rgba(44,36,22,.45); backdrop-filter: blur(2
   .modal__actions { flex-direction: column-reverse; }
   .modal__actions .btn { width: 100%; }
   .roster-panel__header { flex-direction: column; align-items: stretch; }
+  .roster-grid { grid-template-columns: 1fr; }
+  .roster-prepare-select { max-width: 100%; }
 }
 
 /* Small phones */
