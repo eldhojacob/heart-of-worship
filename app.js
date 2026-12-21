@@ -251,6 +251,10 @@ function setSongsVisible(visible) {
     btn.setAttribute('aria-expanded', String(visible));
     btn.textContent = visible ? '📋 Hide songs' : '📋 Show all songs';
   }
+  // The all-songs list and the Sunday Worship view are mutually exclusive:
+  // revealing the list closes the Sunday panels; hiding the list leaves the
+  // Sunday panels closed until the user reopens them via the Sunday button.
+  if (visible) hideSundayPanels();
   applyFilters();
 }
 
@@ -597,16 +601,16 @@ function renderSunday() {
 }
 
 // Show / hide the inline Sunday Worship panels (no modal)
-// Opening a panel also reveals the song list, so the panel sits ABOVE the
-// all-songs list (both visible at once) instead of replacing it. Closing a
-// panel hides only the panel — the song list keeps its own visibility state.
+// The Sunday Worship view and the all-songs list are mutually exclusive:
+// opening a Sunday panel hides the song list (default landing state), and
+// revealing the song list closes the Sunday panels.
 function showSundayPanel() {
   qs('#prev-sunday-panel').hidden = true;
   qs('#sunday-panel').hidden = false;
   const btn = qs('#btn-sunday-open');
   btn.classList.add('is-active');
   btn.textContent = '✝ Sunday Worship ✕';
-  if (!songsVisible) setSongsVisible(true);
+  setSongsVisible(false);   // back to the landing state: Sunday view only
   renderSunday();
 }
 function hideSundayPanels() {
@@ -619,7 +623,7 @@ function hideSundayPanels() {
 function showPrevSundayPanel() {
   qs('#sunday-panel').hidden = true;
   qs('#prev-sunday-panel').hidden = false;
-  if (!songsVisible) setSongsVisible(true);
+  setSongsVisible(false);   // Sunday view only — hide the all-songs list
   renderPrevSundays();
 }
 
@@ -628,6 +632,11 @@ qs('#btn-sunday-open').addEventListener('click', () => {
   qs('#sunday-panel').hidden ? showSundayPanel() : hideSundayPanels();
 });
 qs('#btn-sunday-close').addEventListener('click', hideSundayPanels);
+
+// Default landing view: the Upcoming Sunday Worship panel is open with the
+// Sunday button active, and the all-songs list stays hidden until the user
+// explicitly shows it (or starts searching / filtering).
+showSundayPanel();
 
 // Previous Sundays
 qs('#btn-sunday-prev').addEventListener('click', showPrevSundayPanel);
