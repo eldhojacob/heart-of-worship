@@ -1,112 +1,151 @@
 # Heart of Worship
 
-A shared, mobile-friendly song reference tool for worship teams. Look up a song's
-**key**, **female-lead key**, **time signature**, **language**, **chords**, and
-**lyrics** — plan the **upcoming Sunday service**, and keep a dated archive of past
-services. Read access needs no login.
+A shared, mobile-friendly worship-team management app for song reference, Sunday service planning, and team roster scheduling. Built for a bilingual (Malayalam / English) congregation. No server, no build step, no cost.
 
-Built with vanilla HTML/CSS/JS, hosted on **GitHub Pages**, backed by **Firebase**
-(Firestore + Storage + Anonymous Auth). No server, no Cloud Functions, no build step.
+**Live site:** https://eldhojacob.github.io/heart-of-worship
 
-## Live site
+---
 
-> https://eldhojacob.github.io/heart-of-worship
+## What it does
 
-## Features
+The app has two main sections, switchable from the top navigation bar:
 
-- 🔍 Search by title or artist (live, as you type)
-- 🌐 Filter by language (dynamic chips: Malayalam / English)
-- 🎵 Key badge (green = default, amber = female-lead) and stacked time signature
-- 🎼 Two views per song: **With Chords** (with transpose to any key) and **Lyrics only**
-- 📋 Clean landing page — song list is hidden until you tap "Show all songs"
-- ➕ Add songs by typing, pasting from **VerseView**, or **importing** a file
-      (CSV, XLSX, DOCX, PDF, TXT) with a preview before saving
-- ✝ **Sunday Worship** planner — pick songs for the upcoming Sunday, grouped by
-      language, with the date shown (DD/MM/YYYY)
-- ⏮ **Previous Sundays** — dated, locked (read-only) archive, with auto-archiving
-      and a **Move to Previous Sunday** button
-- 👤 Username/passcode login with **roles** (Admin / Editor / Read-only) and
-      per-permission toggles (add / edit / delete)
-- ⚙ Settings: change background picture, change theme colour, manage users, reset password
-- ⚡ Real-time sync via Firestore `onSnapshot` — changes appear instantly for everyone
+### 🎵 Worship Songs
+- **Search** songs by title or artist (live, as you type)
+- **Filter** by language — dynamic Malayalam / English chips
+- **Song cards** show key badge, female-lead key (amber), time signature, language, and YouTube link
+- **Two views per song:** With Chords (monospace, horizontally scrollable, with transpose to any key) and Lyrics only
+- **Upcoming Sunday Worship** — shown by default on the landing page; pick songs for the upcoming Sunday grouped by Malayalam / English; switches to all-songs when you search or tap "Show all songs"
+- **Previous Sundays** — dated read-only archive of past services; auto-archives past-dated sets; manual "Move to Previous Sunday" and "Move to…" (pick any date) options
+- **Add songs** — via form, VerseView paste, or file import (CSV, XLSX, DOCX, PDF, TXT) with a preview before saving
+- **Song cooldown guard** — Malayalam songs blocked for 5 months after last sung; English / no-language songs blocked for 6 weeks
+- **Add to Previous Sunday** — add any song directly to a past archived Sunday from the song card (📅 Past Sunday button, admin/editor only)
+- **Real-time sync** via Firestore `onSnapshot` — changes appear instantly for all users
 
-## How editing works
+### 🗓 Worship Roster
+Four sub-sections, accessible from the roster toolbar:
 
-Read access is public. To edit, a user logs in with a **username + passcode**, which
-is checked client-side against the user list stored in Firestore at `config/users`
-(a legacy single passcode at `config/editor` still logs in as admin). On a match the
-app signs in with **Firebase Anonymous Auth**, and Firestore security rules allow
-writes only for signed-in sessions. There is no backend code to maintain.
+| Sub-section | Purpose |
+|---|---|
+| **Sunday Worship Roster** | View the upcoming Sunday's team assignments in a two-column card (Malayalam/English on the left, support roles on the right). Navigate to Previous Rosters. Admin can move or archive. |
+| **Prepare Roster** | Assign team members to roles using inline dropdowns — saves instantly, no Save button. 2-column grid layout. "Copy to Sunday Worship" button opens the song panel with the roster summary injected. |
+| **Add/Edit Roles** | Manage role definitions (Malayalam WL, Malayalam 2–4, English WL, English 2–4, Offering Song, Acoustics, Keys & Rhythm, Audio Engineer Tech Lead, Audio Engineer, Lyrics). 14 defaults seeded automatically. |
+| **Add/Edit Users** | Manage roster team members (musicians, vocalists, sound engineers). Completely separate from login users. |
 
-## Project structure
+Roster data is stored in Firestore (`roster/roles`, `roster/users`, `roster/sunday`, `roster/sundayHistory`) and syncs in real time.
 
-```
-heart-of-worship/
-├── index.html      # App shell + all markup/dialogs
-├── styles.css      # Design tokens + component styles (cache-busted ?v=N)
-├── app.js          # All client-side logic (Firestore, auth, UI)   (cache-busted ?v=N)
-├── firebase.json   # Firebase config
-├── README.md
-└── .kiro/
-    └── specs/heart-of-worship/
-        ├── .config.kiro     # Kiro spec metadata
-        ├── requirements.md  # Full requirements (EARS format)
-        ├── design.md        # Architecture, data models, security rules, properties
-        └── tasks.md         # Step-by-step build plan + task dependency graph
-```
+---
 
 ## Tech stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | Vanilla HTML + CSS + JavaScript (ES module, no bundler) |
-| Hosting | GitHub Pages |
-| Database | Firebase Firestore (real-time) |
-| Images | Firebase Storage (background pictures) |
-| Auth | Firebase Anonymous Authentication |
-| File import | SheetJS (CSV/XLSX), mammoth.js (DOCX), pdf.js (PDF) — from CDN |
-| Fonts | Google Fonts — Fraunces + Inter |
+| Frontend | Vanilla HTML + CSS + JavaScript (ES module, no bundler, no npm) |
+| Hosting | GitHub Pages (free, auto-deploys on push to `main`) |
+| Database | Firebase Firestore (real-time `onSnapshot` listeners) |
+| File storage | Firebase Storage (background images) |
+| Authentication | Firebase Anonymous Auth (write-gated; passcode checked client-side) |
+| File import | SheetJS 0.20.3 (CSV/XLSX), mammoth.js 1.8.0 (DOCX), pdf.js 3.11.174 (PDF) — all via CDN |
+| Fonts | Google Fonts — Fraunces (serif headings) + Inter (UI) |
+| IDE / AI | Kiro AI (spec authoring, feature implementation, code review) |
+
+No build tool, no bundler, no npm dependencies for the app itself. The three files `index.html`, `styles.css`, and `app.js` are the entire application.
 
 ---
 
-## Setup (fresh Firebase project)
+## Project structure
 
-### 1. Create a Firebase project
-1. Go to [console.firebase.google.com](https://console.firebase.google.com)
-2. Create a new project
-3. Enable **Firestore Database** (Native mode)
-4. Enable **Authentication → Anonymous** sign-in provider
-5. Enable **Storage** (needed for the background-picture feature)
+```
+heart-of-worship/
+├── index.html          # App shell — all markup, dialogs, CDN script tags
+├── styles.css          # Design tokens + all component styles  (?v=N cache-bust)
+├── app.js              # All client-side logic (~2 300 lines)   (?v=N cache-bust)
+├── default-bg.svg      # Fallback background illustration
+├── firebase.json       # Firebase Hosting config (optional; site is on GitHub Pages)
+├── .firebaserc         # Firebase project alias
+└── .kiro/
+    └── specs/heart-of-worship/
+        ├── requirements.md   # Full EARS-format requirements
+        ├── design.md         # Architecture, data models, security rules
+        └── tasks.md          # Ordered build plan with dependency graph
+```
 
-### 2. Configure the app
-Edit `app.js` and replace the `FIREBASE_CONFIG` block with your project's config
-(Firebase Console → Project settings → Your apps → Web app).
+---
 
-### 3. Create the login documents
-In Firestore, create collection `config` with:
-- Document `editor` → field `passcode` (string) — legacy admin passcode fallback
-- Document `users` → field `users` (array) — e.g.
-  `[{ "username": "admin", "passcode": "…", "role": "admin", "perms": { "add": true, "edit": true, "delete": true } }]`
+## Firestore data model
 
-### 4. Set Firestore security rules
+### Songs
+`songs/{autoId}`
+```
+title, key, timeSignature, fTranspose, language, artist,
+details, notes, youtube, chart, lyrics, createdAt, updatedAt
+```
+
+### Config docs (`config/*`)
+| Document | Fields |
+|---|---|
+| `editor` | `passcode` — legacy admin fallback |
+| `users` | `users[]` — `{ username, passcode, role, perms: { add, edit, delete } }` |
+| `appearance` | `themeColor`, `backgroundUrl` |
+| `sunday` | `songIds[]`, `weekDate` |
+| `sundayHistory` | `archives[]` — `{ date, songIds[] }` newest-first, max 52 |
+
+### Roster docs (`roster/*`)
+| Document | Fields |
+|---|---|
+| `roles` | `roles[]` — `{ id, name }` |
+| `users` | `users[]` — `{ id, name }` (roster personnel, not login users) |
+| `sunday` | `weekDate`, `assignments[]` — `{ roleId, roleName, userId, userName }` |
+| `sundayHistory` | `archives[]` — `{ date, assignments[] }` newest-first, max 52 |
+
+---
+
+## Roles and permissions
+
+| Role | Can do |
+|---|---|
+| **Admin** | Everything — add/edit/delete songs, manage login users, change background/theme, Sunday planning, roster management |
+| **Editor** | Configurable per-permission: add songs, edit songs, delete songs, manage roster |
+| **Read-only** | View only — same as a public visitor |
+| **Public** | View songs, chord charts, lyrics, transpose; view Sunday Worship and roster (no login required) |
+
+Login is username + passcode, checked client-side against `config/users`. Firebase Anonymous Auth is used to gate Firestore writes.
+
+---
+
+## Firestore security rules
+
 ```js
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
     match /songs/{songId} {
       allow read: if true;
       allow create, update, delete: if request.auth != null;
     }
+
     match /config/{doc} {
       allow read: if true;
       allow write: if request.auth != null;
     }
+
+    match /roster/{doc} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
     match /{document=**} { allow read, write: if false; }
   }
 }
 ```
 
-### 5. Set Storage security rules
+Apply these in Firebase Console → Firestore → Rules.
+
+---
+
+## Firebase Storage rules
+
 ```js
 rules_version = '2';
 service firebase.storage {
@@ -119,68 +158,91 @@ service firebase.storage {
 }
 ```
 
+---
+
+## Setup (fresh install / new Firebase project)
+
+### 1. Clone the repo
+```bash
+git clone https://github.com/eldhojacob/heart-of-worship.git
+cd heart-of-worship
+```
+
+### 2. Create a Firebase project
+1. Go to [console.firebase.google.com](https://console.firebase.google.com)
+2. Create a new project
+3. Enable **Firestore** (Native mode)
+4. Enable **Authentication → Anonymous**
+5. Enable **Storage**
+
+### 3. Update Firebase config
+Edit `app.js` — replace the `FIREBASE_CONFIG` block near the top with your project's web config (Firebase Console → Project settings → Your apps → Web app config).
+
+### 4. Apply security rules
+Paste the Firestore and Storage rules above into their respective Rules tabs in the Firebase Console.
+
+### 5. Create the initial admin user
+In Firestore, create:
+- Collection `config`, document `users`, field `users` (array):
+  ```json
+  [{ "username": "admin", "passcode": "yourpasscode", "role": "admin",
+     "perms": { "add": true, "edit": true, "delete": true } }]
+  ```
+
 ### 6. Enable GitHub Pages
-1. Repo **Settings → Pages**
-2. Source: **Deploy from a branch** → `main` → `/ (root)` → Save
+Repo **Settings → Pages** → Source: Deploy from a branch → `main` → `/ (root)` → Save.
+
+The site will be live at `https://<your-username>.github.io/<repo-name>`.
 
 ---
 
-## Continuing / porting to another machine (with Kiro)
+## Everyday change workflow
 
-This repo is self-contained and portable. The full Kiro spec lives in
-`.kiro/specs/heart-of-worship/`, so another computer with Kiro installed can pick up
-exactly where this left off.
+1. Edit `index.html`, `styles.css`, or `app.js`
+2. **Bump the cache-bust version** on BOTH asset references in `index.html`:
+   `styles.css?v=N` and `app.js?v=N` → increment N by 1
+3. Syntax-check: `node -c app.js` (needs Node LTS; no npm install required)
+4. `git add index.html styles.css app.js`
+5. `git commit -m "your message"`
+6. `git push origin main`
 
-### Steps
-1. **Clone the repo**
-   `git clone https://github.com/eldhojacob/heart-of-worship.git`
-2. **Open the folder in Kiro** — it auto-detects the spec under
-   `.kiro/specs/heart-of-worship/` (requirements + design + tasks). The `tasks.md`
-   file is a complete, ordered build plan (with a task dependency graph) so you can
-   rebuild from scratch or keep extending. From there you can run tasks, update the
-   spec, or keep building.
-3. **Install Node.js** (any recent LTS) if you want to run the quick syntax check
-   `node -c app.js` before pushing. No `npm install` is required for the app itself —
-   there is no build step.
+GitHub Pages redeploys automatically. Test in an incognito tab on mobile.
 
-### What MUST change for a different environment
-
-| Thing to change | Where | Why |
-|---|---|---|
-| **Firebase config** (`FIREBASE_CONFIG`) | `app.js` (top of file) | Point the app at *your* Firebase project. The current values target `heart-of-worship-spwc`. |
-| **GitHub repo / Pages URL** | repo settings + the links in `README.md` and `index.html` references | The live URL `eldhojacob.github.io/heart-of-worship` is tied to this account. |
-| **Firestore security rules** | Firebase Console → Firestore → Rules | Apply the rules in step 4 to your project. |
-| **Storage security rules** | Firebase Console → Storage → Rules | Apply the rules in step 5 so background uploads work. |
-| **Login documents** (`config/editor`, `config/users`) | Firestore Console | Create your own passcodes/users; the app reads these to log people in. |
-| **Git author / remote** | local git config | Push to your own fork/remote if not using this repo. |
-
-### What does NOT need to change
-- `index.html`, `styles.css`, `app.js` logic — fully portable as-is.
-- The CDN libraries (SheetJS, mammoth, pdf.js, Firebase SDK) load from the internet.
-- The `.kiro/specs/` documents — plain markdown, platform-independent.
-
-### Everyday change workflow (any machine)
-1. Edit `index.html` / `styles.css` / `app.js`.
-2. **Bump the cache-busting version** on BOTH `styles.css?v=N` and `app.js?v=N` in
-   `index.html` (mobile browsers cache hard — this forces a reload).
-3. Run `node -c app.js` to check syntax.
-4. `git add` → `git commit` → `git push origin main`.
-5. GitHub Pages redeploys automatically. Test in a private/incognito tab on mobile.
-
-> Note: on Windows PowerShell, `git push` sometimes prints an exit-code-1 warning even
-> though the push succeeds — confirm by the `main -> main` line in the output.
+> **Windows PowerShell note:** `git push` may print an exit-code-1 warning even when successful — confirm by the `main -> main` line in the output.
 
 ---
 
-## Changing the passcode / users
+## Song cooldown rules
 
-Edit the `config/editor.passcode` field, or the `config/users` array, in the Firestore
-console. Changes take effect immediately — no redeploy needed.
+When adding a song to the upcoming Sunday Worship:
+
+| Language | Cooldown |
+|---|---|
+| Malayalam | 6 months — cannot add if sung within the last 5 months |
+| English | 6 weeks — cannot add if sung within the last 6 weeks |
+| No language set | Same as English (6 weeks) |
+
+The check runs against `config/sundayHistory.archives`. If blocked, a toast shows the last sung date. No override — hard block.
+
+---
 
 ## Cost
 
-Everything runs within Firebase and GitHub free tiers for a worship-team's level of
-use — effectively **$0/month**. The only optional cost is a custom domain
-(~$10–15/year) if you ever want your own web address instead of the free
-`github.io` one. (An earlier Cloud Function design that required a paid Firebase plan
-was removed to keep it free.)
+Runs entirely within Firebase and GitHub free tiers at worship-team scale — effectively **$0/month**. The only optional cost is a custom domain (~$10–15/year).
+
+---
+
+## Porting to another machine or project
+
+The app is fully self-contained. To run it pointing at a different Firebase project:
+
+| What to change | Where |
+|---|---|
+| `FIREBASE_CONFIG` | `app.js` top of file |
+| Firestore + Storage security rules | Firebase Console |
+| Initial `config/users` document | Firestore Console |
+| GitHub repo / Pages URL | Repo settings |
+
+Everything else (`index.html`, `styles.css`, logic in `app.js`, CDN libraries) is portable as-is.
+
+The Kiro spec in `.kiro/specs/heart-of-worship/` is fully portable — open the folder in Kiro on any machine to continue building.
