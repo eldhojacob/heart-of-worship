@@ -22,7 +22,7 @@
   <!-- pdf.js (legacy UMD build so it is available as window.pdfjsLib) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
-  <link rel="stylesheet" href="styles.css?v=56" />
+  <link rel="stylesheet" href="styles.css?v=57" />
 </head>
 <body>
 
@@ -83,16 +83,23 @@
       <button type="button" id="btn-sunday-close" class="btn btn--outline btn--sm">✕ Close</button>
     </div>
     <p id="sunday-date" class="sunday-date"></p>
-    <div id="sunday-roster-summary" class="sunday-roster-summary"></div>
 
-    <div class="sunday-group" id="sunday-group-malayalam">
-      <h3 class="sunday-subtitle">🕊 Malayalam</h3>
-      <div id="sunday-list-malayalam" class="song-list song-list--embedded"></div>
-    </div>
+    <div class="sunday-panel__body">
+      <div class="sunday-panel__col sunday-panel__col--songs">
+        <div class="sunday-group" id="sunday-group-malayalam">
+          <h3 class="sunday-subtitle">🕊 Malayalam</h3>
+          <div id="sunday-list-malayalam" class="song-list song-list--embedded"></div>
+        </div>
 
-    <div class="sunday-group" id="sunday-group-english">
-      <h3 class="sunday-subtitle">🕊 English</h3>
-      <div id="sunday-list-english" class="song-list song-list--embedded"></div>
+        <div class="sunday-group" id="sunday-group-english">
+          <h3 class="sunday-subtitle">🕊 English</h3>
+          <div id="sunday-list-english" class="song-list song-list--embedded"></div>
+        </div>
+      </div>
+
+      <div class="sunday-panel__col sunday-panel__col--roster">
+        <div id="sunday-roster-summary" class="sunday-roster-summary"></div>
+      </div>
     </div>
 
     <div class="modal__actions" style="justify-content:space-between; flex-wrap:wrap; gap:.5rem;">
@@ -509,6 +516,6 @@ A thousand generations...</pre>
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=56"></script>
+  <script type="module" src="app.js?v=57"></script>
 </body>
 </html>

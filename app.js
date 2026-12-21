@@ -899,9 +899,9 @@ function rosterSummaryCompactHtml(entries) {
   const line = (label, rows) => rows.length
     ? `<div class="roster-summary-compact__line"><span class="roster-summary-compact__label">${label}</span>${rows.map(r => `${escapeHtml(r.label)} ${escapeHtml(r.person)}`).join(' · ')}</div>`
     : '';
-  const supportText = support.map(s => `${escapeHtml(s.label)}: ${escapeHtml(s.person)}`).join(' · ');
+  const supportText = support.map(s => `<strong>${escapeHtml(s.label)}</strong>: ${escapeHtml(s.person)}`).join(' · ');
   const html = line('Malayalam', malayalam) + line('English', english)
-    + (supportText ? `<div class="roster-summary-compact__line"><span class="roster-summary-compact__label">Support</span>${supportText}</div>` : '');
+    + (supportText ? `<div class="roster-summary-compact__line">${supportText}</div>` : '');
   return html ? `<div class="roster-summary-compact">${html}</div>` : '';
 }
 
