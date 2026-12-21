@@ -597,12 +597,16 @@ function renderSunday() {
 }
 
 // Show / hide the inline Sunday Worship panels (no modal)
+// Opening a panel also reveals the song list, so the panel sits ABOVE the
+// all-songs list (both visible at once) instead of replacing it. Closing a
+// panel hides only the panel — the song list keeps its own visibility state.
 function showSundayPanel() {
   qs('#prev-sunday-panel').hidden = true;
   qs('#sunday-panel').hidden = false;
   const btn = qs('#btn-sunday-open');
   btn.classList.add('is-active');
   btn.textContent = '✝ Sunday Worship ✕';
+  if (!songsVisible) setSongsVisible(true);
   renderSunday();
 }
 function hideSundayPanels() {
@@ -615,6 +619,7 @@ function hideSundayPanels() {
 function showPrevSundayPanel() {
   qs('#sunday-panel').hidden = true;
   qs('#prev-sunday-panel').hidden = false;
+  if (!songsVisible) setSongsVisible(true);
   renderPrevSundays();
 }
 
