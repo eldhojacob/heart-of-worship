@@ -353,20 +353,56 @@ body.has-bg::after {
 .roster-row__person--none { font-style: italic; color: var(--color-ink-light); }
 .roster-row__actions { display: flex; gap: .375rem; flex-wrap: wrap; }
 .roster-assign-controls { display: flex; align-items: center; gap: .375rem; flex-wrap: wrap; }
-/* Sunday roster: compact plain-text note list (no borders, no cards) */
+/* Sunday roster: grouped white card layout */
 #roster-sunday-date { font-size: .85rem; margin: -.5rem 0 .25rem; }
-.roster-text-list {
-  margin: 0; padding-left: 1.6rem;
-  font-size: .875rem; line-height: 1.5;
-  color: var(--color-ink);
+.roster-card {
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: .85rem 1rem 1rem;
 }
-.roster-text-list li { margin: 0; padding: 0; }
-.roster-text-list__role { font-weight: 600; color: var(--color-green); }
-.roster-text-list__none { font-style: italic; color: var(--color-ink-light); }
-/* Previous rosters: compact text notes */
-.roster-prev-list { gap: .5rem; }
-.roster-text-note { display: flex; flex-direction: column; gap: .15rem; }
-.roster-text-note__date { font-size: .85rem; font-weight: 600; color: var(--color-green); }
+.roster-card__header {
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--color-green);
+  padding-bottom: .35rem;
+  margin-bottom: .6rem;
+  border-bottom: 1px solid var(--color-border);
+}
+.roster-card__body { display: flex; gap: 1.5rem; align-items: flex-start; }
+.roster-col { display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
+.roster-col--teams   { flex: 1 1 42%; }
+.roster-col--support { flex: 1 1 58%; }
+.roster-group { display: flex; flex-direction: column; gap: .2rem; }
+.roster-group__title {
+  font-family: var(--font-serif);
+  font-size: .9rem;
+  font-weight: 600;
+  color: var(--color-green);
+}
+.roster-group__rows { display: flex; flex-direction: column; gap: .15rem; padding-left: .6rem; border-left: 2px solid var(--color-green-tint); }
+.roster-group__row { display: flex; align-items: baseline; gap: .5rem; font-size: .85rem; line-height: 1.4; }
+.roster-group__slot { font-weight: 700; color: var(--color-green); min-width: 1.75rem; }
+.roster-group__person { color: var(--color-ink); }
+.roster-support-item { display: flex; flex-direction: column; gap: .05rem; padding: .2rem 0; border-bottom: 1px dashed var(--color-border); }
+.roster-support-item:last-child { border-bottom: none; }
+.roster-support-item__role {
+  font-family: var(--font-sans);
+  font-size: .68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--color-ink-light);
+}
+.roster-support-item__person { font-family: var(--font-sans); font-size: .9rem; font-weight: 600; color: var(--color-ink); }
+/* Compact grouped summary inside the Sunday Worship songs modal */
+.roster-summary-compact { display: flex; flex-direction: column; gap: .15rem; font-size: .72rem; line-height: 1.45; color: var(--color-ink); }
+.roster-summary-compact__line { min-width: 0; }
+.roster-summary-compact__label { font-weight: 700; color: var(--color-green); margin-right: .35rem; }
+/* Previous rosters: one white roster card per archived week */
+.roster-prev-list { gap: .75rem; }
 /* Prepare Roster: 2-column assignment grid */
 .roster-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
 .roster-assign-card {
@@ -951,6 +987,7 @@ dialog.modal::backdrop { background: rgba(44,36,22,.45); backdrop-filter: blur(2
   .modal__actions { flex-direction: column-reverse; }
   .modal__actions .btn { width: 100%; }
   .roster-panel__header { flex-direction: column; align-items: stretch; }
+  .roster-card__body  { flex-direction: column; gap: .75rem; }
   .roster-grid { grid-template-columns: 1fr; }
   .roster-prepare-select { max-width: 100%; }
 }

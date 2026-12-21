@@ -527,14 +527,9 @@ function renderSunday() {
   const rosterSummary = qs('#sunday-roster-summary');
   if (rosterSummary) {
     rosterSummary.innerHTML = `<div class="sunday-roster-summary__heading">🗓 Sunday Worship Roster</div>` +
-      (rosterRoles.length
-        ? '<ol class="roster-text-list">' + rosterRoles.map(role => {
-            const a = rosterSunday.assignments.find(x => x.roleId === role.id);
-            const person = a && a.userName
-              ? escapeHtml(a.userName)
-              : '<span class="roster-text-list__none">— Unassigned —</span>';
-            return `<li><span class="roster-text-list__role">${escapeHtml(role.name)}</span> — ${person}</li>`;
-          }).join('') + '</ol>'
+      (rosterRoles.length || rosterSunday.assignments.length
+        ? (rosterSummaryCompactHtml(rosterEntriesFromRoles(rosterRoles, rosterSunday.assignments)) ||
+           '<span class="sunday-roster-summary__person--none">No roster assignments yet.</span>')
         : '<span class="sunday-roster-summary__person--none">No roster roles defined yet.</span>');
   }
 }
@@ -629,8 +624,30 @@ qs('#btn-sunday-move').addEventListener('click', async () => {
 // roster/users       → { users: [ { id, name } ] }   (roster personnel, NOT login users)
 // roster/sunday      → { weekDate: 'yyyy-mm-dd', assignments: [ { roleId, roleName, userId, userName } ] }
 // roster/sundayHistory → { archives: [ { date, assignments } ] } (newest first, capped at 52)
+// Default roles seeded once when roster/roles is empty or missing, so a fresh
+// install immediately has the standard Sunday worship roles available.
+const DEFAULT_ROSTER_ROLE_NAMES = [
+  'Malayalam WL', 'Malayalam 2', 'Malayalam 3', 'Malayalam 4',
+  'English WL',  'English 2',  'English 3',  'English 4',
+  'Offering Song', 'Acoustics', 'Keys & Rhythm',
+  'Audio Engineer Tech Lead', 'Audio Engineer', 'Lyrics',
+];
+let rosterRolesSeedInFlight = false;
+
 db.collection('roster').doc('roles').onSnapshot(
-  snap => { rosterRoles = (snap.exists && Array.isArray(snap.data().roles)) ? snap.data().roles : []; renderRosterRoles(); renderRosterPrepare(); },
+  snap => {
+    const data  = snap.exists ? snap.data() : {};
+    const roles = Array.isArray(data.roles) ? data.roles : [];
+    rosterRoles = roles;
+    if (!roles.length && !rosterRolesSeedInFlight) {
+      rosterRolesSeedInFlight = true;
+      ensureAnonAuthForSunday()
+        .then(() => saveRosterRoles(DEFAULT_ROSTER_ROLE_NAMES.map(name => ({ id: newRosterId('r'), name }))))
+        .catch(e => console.error('roster roles seed error:', e))
+        .finally(() => { rosterRolesSeedInFlight = false; });
+    }
+    renderRosterRoles(); renderRosterPrepare(); renderRosterSunday();
+  },
   err  => console.error('roster roles listener error:', err)
 );
 
@@ -723,31 +740,98 @@ qs('#btn-roster-copy-sunday').addEventListener('click', () => {
   qs('#sunday-modal').showModal();
 });
 
+// ── Roster display helpers (grouped card layout) ────────────────────────────
+// Roles starting with "Malayalam" / "English" are worship-team slots listed
+// under a group header; every other role is a support entry shown by name.
+
+// Slot label inside a team group: strip the Malayalam/English prefix
+// ("Malayalam WL" → "WL", "English 2" → "2").
+function rosterSlotLabel(name, prefix) {
+  const rest = String(name || '').trim().slice(prefix.length).trim();
+  return rest || '1';
+}
+
+// Split role entries into the Malayalam group, the English group and the
+// support roles. Entries are [{ name, person }] and only assigned ones are kept.
+function splitRosterEntries(entries) {
+  const malayalam = [], english = [], support = [];
+  (entries || []).forEach(e => {
+    if (!e || !e.person) return;
+    const name = String(e.name || '').trim();
+    if (!name) return;
+    const lower = name.toLowerCase();
+    if (lower.startsWith('malayalam')) malayalam.push({ label: rosterSlotLabel(name, 'malayalam'), person: e.person });
+    else if (lower.startsWith('english')) english.push({ label: rosterSlotLabel(name, 'english'), person: e.person });
+    else support.push({ label: name, person: e.person });
+  });
+  return { malayalam, english, support };
+}
+
+// Entries for the upcoming roster: roles drive the rows (assignments matched by roleId)
+function rosterEntriesFromRoles(roles, assignments) {
+  return (roles || []).map(role => {
+    const a = (assignments || []).find(x => x.roleId === role.id);
+    return { name: role.name, person: (a && a.userName) ? a.userName : '' };
+  });
+}
+
+// Entries for an archived roster (denormalised roleName/userName snapshots)
+function rosterEntriesFromAssignments(assignments) {
+  return (assignments || []).map(a => ({ name: a.roleName || '', person: a.userName || '' }));
+}
+
+// White-card layout: teams (Malayalam/English groups with numbered slots) on
+// the left, support roles on the right. Unassigned roles are skipped entirely.
+function rosterCardHtml(dateLabel, entries) {
+  const { malayalam, english, support } = splitRosterEntries(entries);
+  const groupHtml = (title, rows) => rows.length
+    ? `<div class="roster-group">
+        <div class="roster-group__title">🎵 ${title}</div>
+        <div class="roster-group__rows">
+          ${rows.map(r => `<div class="roster-group__row"><span class="roster-group__slot">${escapeHtml(r.label)}</span><span class="roster-group__person">${escapeHtml(r.person)}</span></div>`).join('')}
+        </div>
+      </div>`
+    : '';
+  const hasAny = malayalam.length || english.length || support.length;
+  return `<div class="roster-card">
+    <div class="roster-card__header">🗓 Roster — ${escapeHtml(dateLabel)}</div>
+    ${hasAny
+      ? `<div class="roster-card__body">
+          <div class="roster-col roster-col--teams">${groupHtml('Malayalam', malayalam)}${groupHtml('English', english)}</div>
+          <div class="roster-col roster-col--support">
+            ${support.map(s => `<div class="roster-support-item"><span class="roster-support-item__role">${escapeHtml(s.label)}</span><span class="roster-support-item__person">${escapeHtml(s.person)}</span></div>`).join('')}
+          </div>
+        </div>`
+      : '<p class="sunday-empty">No roster assignments yet. Assign people under Prepare Roster.</p>'}
+  </div>`;
+}
+
+// Tiny grouped summary for the Sunday Worship songs modal (single compact block)
+function rosterSummaryCompactHtml(entries) {
+  const { malayalam, english, support } = splitRosterEntries(entries);
+  const line = (label, rows) => rows.length
+    ? `<div class="roster-summary-compact__line"><span class="roster-summary-compact__label">${label}</span>${rows.map(r => `${escapeHtml(r.label)} ${escapeHtml(r.person)}`).join(' · ')}</div>`
+    : '';
+  const supportText = support.map(s => `${escapeHtml(s.label)}: ${escapeHtml(s.person)}`).join(' · ');
+  const html = line('Malayalam', malayalam) + line('English', english)
+    + (supportText ? `<div class="roster-summary-compact__line"><span class="roster-summary-compact__label">Support</span>${supportText}</div>` : '');
+  return html ? `<div class="roster-summary-compact">${html}</div>` : '';
+}
+
 // ── Render: upcoming Sunday roster ─────────────────────────────────────────
 function renderRosterSunday() {
   const dateEl = qs('#roster-sunday-date');
   const wrap   = qs('#roster-assignment-list');
   if (!dateEl || !wrap) return;
 
-  // Show the upcoming Sunday's date
+  // The date now lives in the card header line
   const iso = rosterSunday.weekDate || toISODate(upcomingSundayDate());
-  dateEl.textContent = '🗓 Roster for Sunday: ' + formatDMY(iso);
+  dateEl.textContent = '';
 
   const moveBtn = qs('#btn-roster-move');
   if (moveBtn) moveBtn.hidden = !isAdmin() || rosterSunday.assignments.length === 0;
 
-  // Roles drive the rows so every defined role appears, assigned or not
-  if (!rosterRoles.length) {
-    wrap.innerHTML = '<p class="sunday-empty">No roles yet. Add roles under Add/Edit Roles.</p>';
-    return;
-  }
-  wrap.innerHTML = '<ol class="roster-text-list">' + rosterRoles.map(role => {
-    const a = rosterSunday.assignments.find(x => x.roleId === role.id);
-    const person = (a && a.userName)
-      ? escapeHtml(a.userName)
-      : '<span class="roster-text-list__none">— Unassigned —</span>';
-    return `<li><span class="roster-text-list__role">${escapeHtml(role.name)}</span> — ${person}</li>`;
-  }).join('') + '</ol>';
+  wrap.innerHTML = rosterCardHtml(formatDMY(iso), rosterEntriesFromRoles(rosterRoles, rosterSunday.assignments));
 }
 
 // ── Render: prepare roster (assignment editor) ──────────────────────────────
@@ -791,17 +875,10 @@ function renderRosterPrev() {
   wrap.innerHTML = rosterHistory
     .slice()
     .sort((a, b) => (a.date < b.date ? 1 : -1))   // newest first
-    .map(week => {
-      const assigns = Array.isArray(week.assignments) ? week.assignments : [];
-      const body = assigns.length
-        ? '<ol class="roster-text-list">' + assigns.map(a =>
-            `<li><span class="roster-text-list__role">${escapeHtml(a.roleName || '')}</span> — ${escapeHtml(a.userName || '')}</li>`).join('') + '</ol>'
-        : '<p class="sunday-empty">No roles recorded.</p>';
-      return `<div class="roster-text-note">
-        <div class="roster-text-note__date">🗓 Roster for Sunday: ${formatDMY(week.date)}</div>
-        ${body}
-      </div>`;
-    }).join('');
+    .map(week => rosterCardHtml(
+      formatDMY(week.date),
+      rosterEntriesFromAssignments(Array.isArray(week.assignments) ? week.assignments : [])
+    )).join('');
 }
 
 // ── Render: roles panel ─────────────────────────────────────────────────────
