@@ -534,7 +534,28 @@ async function maybeArchivePastWeek() {
 }
 
 async function toggleSunday(id) {
-  const next = sundayIds.includes(id) ? sundayIds.filter(x => x !== id) : [...sundayIds, id];
+  const removing = sundayIds.includes(id);
+
+  // Cooldown guard: a song cannot be added to the upcoming Sunday if it was
+  // sung recently — 5 months for Malayalam, 2 months for English and for songs
+  // with no language set. Removing a song is never blocked.
+  if (!removing) {
+    const song = allSongs.find(s => s.id === id);
+    const lang = (song && isNonEmpty(song.language)) ? song.language.trim().toLowerCase() : '';
+    const cooldownMonths = lang === 'malayalam' ? 5 : 2;
+    const cutoff = new Date();
+    cutoff.setMonth(cutoff.getMonth() - cooldownMonths);
+    const recent = sundayHistory
+      .filter(entry => (Array.isArray(entry.songIds) ? entry.songIds : []).includes(id)
+        && new Date(entry.date) >= cutoff)
+      .sort((a, b) => (a.date < b.date ? 1 : -1))[0]; // most recent first
+    if (recent) {
+      showToast('⛔ "' + (song ? song.title : 'This song') + '" was sung on ' + formatDMYLong(recent.date) + ' — cannot add within ' + cooldownMonths + ' months.');
+      return;
+    }
+  }
+
+  const next = removing ? sundayIds.filter(x => x !== id) : [...sundayIds, id];
   const week = sundayWeek || toISODate(upcomingSundayDate());
   try {
     await ensureAnonAuthForSunday();
