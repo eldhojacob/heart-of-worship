@@ -1061,7 +1061,7 @@ function rosterCardHtml(dateLabel, entries, removeBtn = '') {
     ? `<div class="roster-group">
         <div class="roster-group__title">🎵 ${title}</div>
         <div class="roster-group__rows">
-          ${rows.map(r => `<div class="roster-group__row"><span class="roster-group__slot">${escapeHtml(r.label)}</span><span class="roster-group__person">${escapeHtml(r.person)}</span></div>`).join('')}
+          ${rows.map(r => `<div class="roster-group__row"><span class="roster-group__slot">${escapeHtml(r.label)}.</span><span class="roster-group__person">${escapeHtml(r.person)}</span></div>`).join('')}
         </div>
       </div>`
     : '';
@@ -1084,7 +1084,7 @@ function rosterSummaryCompactHtml(entries) {
   const { malayalam, english, support } = splitRosterEntries(entries);
   const groupLines = (label, rows) => rows.length
     ? `<div class="roster-summary-compact__line"><span class="roster-summary-compact__label">${label}</span></div>`
-      + rows.map(r => `<div class="roster-summary-compact__line roster-summary-compact__line--indent">${escapeHtml(r.label)} — ${escapeHtml(r.person)}</div>`).join('')
+      + rows.map(r => `<div class="roster-summary-compact__line roster-summary-compact__line--indent">${escapeHtml(r.label)}. ${escapeHtml(r.person)}</div>`).join('')
     : '';
   const supportLines = support.map(s =>
     `<div class="roster-summary-compact__line"><strong>${escapeHtml(s.label)}:</strong> ${escapeHtml(s.person)}</div>`
