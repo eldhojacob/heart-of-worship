@@ -350,7 +350,7 @@ body.has-bg::after {
 .btn--sunday:hover { background: var(--color-amber-tint); }
 .btn--sunday.is-on { background: var(--color-amber); color: #fff; border-color: #a07800; }
 /* The Sunday add button is visible to everyone, so show it always */
-.song-card__sunday { display: flex; flex-shrink: 0; gap: .375rem; flex-wrap: wrap; justify-content: flex-end; grid-column: 2; grid-row: 1; }
+.song-card__sunday { display: flex; flex-shrink: 0; gap: .375rem; flex-wrap: wrap; justify-content: flex-end; }
 
 /* "+ Past Sunday" button (admin/editor only) — compact, secondary to the ★ button */
 .btn--past-sunday { font-size: .75rem; padding: .2rem .55rem; min-height: 34px; }
@@ -508,7 +508,6 @@ body.has-bg::after {
 .song-card__header {
   display: grid;
   grid-template-columns: 1fr auto;
-  grid-template-rows: auto;
   align-items: center;
   gap: .4rem .75rem;
   padding: .6rem 1rem;
@@ -525,7 +524,17 @@ body.has-bg::after {
   grid-column: 1;
   grid-row: 1;
 }
-.song-card__badges { display: flex; align-items: center; gap: .375rem; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; grid-column: 2; grid-row: 1; }
+/* Right-side group: wraps all badges + buttons into one auto-width cell */
+.song-card__right {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.song-card__badges { display: flex; align-items: center; gap: .375rem; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
 
 /* Key badge */
 .key-badge {
@@ -562,7 +571,7 @@ body.has-bg::after {
 .yt-link:hover { color: #900; }
 
 /* Editor actions */
-.song-card__actions { display: none; gap: .375rem; flex-shrink: 0; justify-content: flex-end; grid-column: 2; grid-row: 1; }
+.song-card__actions { display: none; gap: .375rem; flex-shrink: 0; }
 .is-editor .song-card__actions { display: flex; }
 
 /* Expanded detail */

@@ -399,13 +399,15 @@ function fullSongCardHtml(song, opts = {}) {
   return `<article class="song-card" data-id="${song.id}">
     <div class="song-card__header">
       <span class="song-card__title">${song.title}</span>
-      <div class="song-card__badges">
-        ${renderKeyBadge(song.key)}
-        ${opts.sundayCompact ? '' : (isNonEmpty(song.fTranspose) ? renderKeyBadge(song.fTranspose, 'female') : '')}
-        ${opts.sundayCompact ? '' : (isNonEmpty(song.youtube)  ? `<a class="yt-link" href="${song.youtube}" target="_blank" rel="noopener" aria-label="Watch on YouTube">&#9654;</a>` : '')}
+      <div class="song-card__right">
+        <div class="song-card__badges">
+          ${renderKeyBadge(song.key)}
+          ${opts.sundayCompact ? '' : (isNonEmpty(song.fTranspose) ? renderKeyBadge(song.fTranspose, 'female') : '')}
+          ${opts.sundayCompact ? '' : (isNonEmpty(song.youtube)  ? `<a class="yt-link" href="${song.youtube}" target="_blank" rel="noopener" aria-label="Watch on YouTube">&#9654;</a>` : '')}
+        </div>
+        ${sundayBtn}
+        ${editDelete}
       </div>
-      ${sundayBtn}
-      ${editDelete}
     </div>
     ${detailRows ? `<div class="song-card__detail">${detailRows}</div>` : ''}
   </article>`;
