@@ -346,14 +346,14 @@ body.has-bg::after {
 .prev-week__song { font-size: .85rem; padding: .15rem 0; display: flex; gap: .5rem; align-items: center; }
 
 /* Sunday toggle button on cards */
-.btn--sunday { background: transparent; color: var(--color-amber); border-color: var(--color-amber); font-size: .75rem; padding: .2rem .55rem; min-height: 28px; }
+.btn--sunday { background: transparent; color: var(--color-amber); border-color: var(--color-amber); font-size: .7rem; padding: .15rem .45rem; min-height: 26px; }
 .btn--sunday:hover { background: var(--color-amber-tint); }
 .btn--sunday.is-on { background: var(--color-amber); color: #fff; border-color: #a07800; }
 /* The Sunday add button is visible to everyone, so show it always */
-.song-card__sunday { display: flex; flex-shrink: 0; gap: .375rem; flex-wrap: wrap; justify-content: flex-end; }
+.song-card__sunday { display: flex; flex-shrink: 0; gap: .3rem; flex-wrap: nowrap; justify-content: flex-end; }
 
 /* "+ Past Sunday" button (admin/editor only) — compact, secondary to the ★ button */
-.btn--past-sunday { font-size: .75rem; padding: .2rem .55rem; min-height: 34px; }
+.btn--past-sunday { font-size: .7rem; padding: .15rem .4rem; min-height: 26px; }
 /* Inline past-Sunday picker shown under the card header */
 .past-sunday-picker {
   flex-basis: 100%;
@@ -530,9 +530,14 @@ body.has-bg::after {
   grid-row: 1;
   display: flex;
   align-items: center;
-  gap: .375rem;
-  flex-wrap: wrap;
+  gap: .3rem;
+  flex-wrap: nowrap;
   justify-content: flex-end;
+}
+.song-card__right .song-card__badges,
+.song-card__right .song-card__sunday,
+.song-card__right .song-card__actions {
+  display: contents; /* flatten — children flow directly into .song-card__right */
 }
 .song-card__badges { display: flex; align-items: center; gap: .375rem; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
 
@@ -610,7 +615,7 @@ body.has-bg::after {
 .btn--primary:hover { background: var(--color-green-light); border-color: var(--color-green-light); }
 .btn--ghost { background: transparent; color: #fff; border-color: rgba(255,255,255,.4); }
 .btn--ghost:hover { background: rgba(255,255,255,.12); }
-.btn--sm { font-size: .8125rem; padding: .3rem .7rem; border-radius: var(--radius-sm); min-height: 34px; }
+.btn--sm { font-size: .7rem; padding: .15rem .45rem; border-radius: var(--radius-sm); min-height: 26px; }
 .btn--danger { background: transparent; color: var(--color-error); border-color: var(--color-error); }
 .btn--danger:hover { background: #fee2e2; }
 .btn--outline { background: transparent; color: var(--color-green); border-color: var(--color-green); }
@@ -1069,7 +1074,8 @@ dialog.modal::backdrop { background: rgba(44,36,22,.45); backdrop-filter: blur(2
     grid-column: 1;
     grid-row: 2;
     justify-content: flex-start;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
   }
   .form-grid { grid-template-columns: 1fr; }
   .modal__inner { padding: 1.25rem; }
@@ -1093,7 +1099,7 @@ dialog.modal::backdrop { background: rgba(44,36,22,.45); backdrop-filter: blur(2
 @media (min-width: 601px) and (max-width: 900px) {
   .song-card__header { grid-template-columns: 1fr; gap: .25rem; }
   .song-card__title  { grid-column: 1; grid-row: 1; }
-  .song-card__right  { grid-column: 1; grid-row: 2; justify-content: flex-start; flex-wrap: wrap; }
+  .song-card__right  { grid-column: 1; grid-row: 2; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; }
 }
 
 /* Large screens / laptops — a touch more breathing room */
