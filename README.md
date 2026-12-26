@@ -15,7 +15,7 @@ The app has two main sections, switchable from the top navigation bar:
 - **Filter** by language — dynamic Malayalam / English chips
 - **Song cards** show key badge, female-lead key (amber), time signature, language, and YouTube link
 - **Two views per song:** With Chords (monospace, horizontally scrollable, with transpose to any key) and Lyrics only
-- **Upcoming Sunday Worship** — shown by default on the landing page; pick songs for the upcoming Sunday grouped by Malayalam / English; switches to all-songs when you search or tap "Show all songs"
+- **Upcoming Sunday Worship** — shown by default on the landing page; pick songs for the upcoming Sunday grouped by Malayalam / English, plus one 🎁 Offering Song picked from any song card; switches to all-songs when you search or tap "Show all songs"
 - **Previous Sundays** — dated read-only archive of past services; auto-archives past-dated sets; manual "Move to Previous Sunday" and "Move to…" (pick any date) options
 - **Add songs** — via form, VerseView paste, or file import (CSV, XLSX, DOCX, PDF, TXT) with a preview before saving
 - **Song cooldown guard** — Malayalam songs blocked for 5 months after last sung; English / no-language songs blocked for 6 weeks
@@ -87,7 +87,7 @@ details, notes, youtube, chart, lyrics, createdAt, updatedAt
 | `editor` | `passcode` — legacy admin fallback |
 | `users` | `users[]` — `{ username, passcode, role, perms: { add, edit, delete } }` |
 | `appearance` | `themeColor`, `backgroundUrl` |
-| `sunday` | `songIds[]`, `weekDate` |
+| `sunday` | `songIds[]`, `offeringSongId` (string \| null), `weekDate` |
 | `sundayHistory` | `archives[]` — `{ date, songIds[] }` newest-first, max 52 |
 
 ### Roster docs (`roster/*`)

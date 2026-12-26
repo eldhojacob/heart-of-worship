@@ -195,7 +195,7 @@ interface EditorDoc { passcode: string; }
 interface AppearanceDoc { themeColor?: string; bgImageUrl?: string; }
 
 // config/sunday  (upcoming set)
-interface SundayDoc { songIds: string[]; weekDate: string; /* yyyy-mm-dd */ }
+interface SundayDoc { songIds: string[]; offeringSongId: string | null; weekDate: string; /* yyyy-mm-dd */ }
 
 // config/sundayHistory  (archive)
 interface SundayHistoryDoc {
