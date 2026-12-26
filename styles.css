@@ -1059,7 +1059,18 @@ dialog.modal::backdrop { background: rgba(44,36,22,.45); backdrop-filter: blur(2
   .app-header__title { font-size: 1.2rem; }
   .toolbar { margin-top: 1rem; }
   .song-card__title  { font-size: .875rem; }
-  .song-card__header { gap: .3rem .5rem; }
+  /* Mobile: title full width on line 1, right group full width on line 2 */
+  .song-card__header {
+    grid-template-columns: 1fr;
+    gap: .25rem;
+  }
+  .song-card__title { grid-column: 1; grid-row: 1; }
+  .song-card__right {
+    grid-column: 1;
+    grid-row: 2;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
   .form-grid { grid-template-columns: 1fr; }
   .modal__inner { padding: 1.25rem; }
   /* Make action buttons full-width & stacked on small screens */
@@ -1077,6 +1088,12 @@ dialog.modal::backdrop { background: rgba(44,36,22,.45); backdrop-filter: blur(2
 @media (max-width: 380px) {
   .app-header__inner { gap: .5rem; }
   .btn { padding: .45rem .7rem; }
+}
+/* Tablet (601–900px): also two-line song cards */
+@media (min-width: 601px) and (max-width: 900px) {
+  .song-card__header { grid-template-columns: 1fr; gap: .25rem; }
+  .song-card__title  { grid-column: 1; grid-row: 1; }
+  .song-card__right  { grid-column: 1; grid-row: 2; justify-content: flex-start; flex-wrap: wrap; }
 }
 
 /* Large screens / laptops — a touch more breathing room */
