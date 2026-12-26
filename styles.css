@@ -1106,3 +1106,33 @@ dialog.modal::backdrop { background: rgba(44,36,22,.45); backdrop-filter: blur(2
 @media (min-width: 1200px) {
   :root { --content-max: 1000px; }
 }
+
+/* ── Confirm dialog ─────────────────────────────────────────────────────── */
+.confirm-overlay {
+  position: fixed; inset: 0; z-index: 400;
+  background: rgba(44, 36, 22, .45);
+  display: flex; align-items: center; justify-content: center;
+  padding: 1rem;
+}
+.confirm-dialog {
+  background: #fff;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-modal);
+  padding: 1.5rem;
+  max-width: 360px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+.confirm-dialog__message {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  color: var(--color-ink);
+  line-height: 1.5;
+}
+.confirm-dialog__actions {
+  display: flex;
+  gap: .625rem;
+  justify-content: flex-end;
+}

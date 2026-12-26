@@ -163,6 +163,31 @@ function showToast(msg, ms = 3000) {
   t._t = setTimeout(() => t.classList.remove('is-visible'), ms);
 }
 
+// Styled confirmation dialog — returns a Promise<boolean>
+function showConfirm(message, confirmLabel = 'Confirm', danger = false) {
+  return new Promise(resolve => {
+    // Remove any existing confirm dialog
+    qs('.confirm-dialog')?.remove();
+    const overlay = document.createElement('div');
+    overlay.className = 'confirm-overlay';
+    overlay.innerHTML = `
+      <div class="confirm-dialog" role="dialog" aria-modal="true">
+        <p class="confirm-dialog__message"></p>
+        <div class="confirm-dialog__actions">
+          <button class="btn btn--ghost confirm-dialog__cancel">Cancel</button>
+          <button class="btn ${danger ? 'btn--danger' : 'btn--primary'} confirm-dialog__ok"></button>
+        </div>
+      </div>`;
+    overlay.querySelector('.confirm-dialog__message').textContent = message;
+    overlay.querySelector('.confirm-dialog__ok').textContent = confirmLabel;
+    document.body.appendChild(overlay);
+    const cleanup = result => { overlay.remove(); resolve(result); };
+    overlay.querySelector('.confirm-dialog__ok').addEventListener('click', () => cleanup(true));
+    overlay.querySelector('.confirm-dialog__cancel').addEventListener('click', () => cleanup(false));
+    overlay.addEventListener('click', e => { if (e.target === overlay) cleanup(false); });
+  });
+}
+
 // ── State ──────────────────────────────────────────────────────────────────
 let allSongs      = [];
 let selectedLangs = new Set();
@@ -767,7 +792,7 @@ function renderPrevSundays() {
 // Remove one archived week from config/sundayHistory (admin only)
 async function removePrevSundayArchive(date) {
   if (!isAdmin()) { showToast('Only admins can remove previous Sundays.'); return; }
-  if (!confirm(`Remove the ${formatDMYLong(date)} worship songs from Previous Sundays?\n\nThis cannot be undone.`)) return;
+  if (!(await showConfirm(`Remove the ${formatDMYLong(date)} worship songs from Previous Sundays?`, 'Remove', true))) return;
   try {
     await ensureAnonAuthForSunday();
     const archives = sundayHistory.filter(a => a.date !== date);
@@ -782,7 +807,7 @@ async function removePrevSundayArchive(date) {
 
 qs('#btn-sunday-clear').addEventListener('click', async () => {
   if (!isAdmin()) { showToast('Only admins can clear the Sunday list.'); return; }
-  if (!confirm('Clear ALL songs from the Upcoming Sunday Worship list?\n\nThis cannot be undone.')) return;
+  if (!(await showConfirm('Clear ALL songs from the Upcoming Sunday Worship list?', 'Clear all', true))) return;
   try {
     await ensureAnonAuthForSunday();
     await db.collection('config').doc('sunday').set({ songIds: [] }, { merge: true });
@@ -865,7 +890,7 @@ function toggleMovePicker(anchorBtn, onPick) {
 qs('#btn-sunday-move').addEventListener('click', async () => {
   if (!isAdmin()) { showToast('Only admins can do this.'); return; }
   if (!sundayIds.length) { showToast('No songs to move.'); return; }
-  if (!confirm('Move all songs from Upcoming Sunday Worship into Previous Sundays?\n\nThe upcoming list will be emptied and these songs become locked (view only).')) return;
+  if (!(await showConfirm('Move all songs from Upcoming Sunday Worship into Previous Sundays?', 'Move', false))) return;
   try {
     // File the worship under the Sunday it belongs to: the stored week when that
     // week has already begun (not a future Sunday), otherwise this week's Sunday
@@ -887,7 +912,7 @@ qs('#btn-sunday-move-to').addEventListener('click', () => {
   if (!isAdmin()) { showToast('Only admins can do this.'); return; }
   if (!sundayIds.length) { showToast('No songs to move.'); return; }
   toggleMovePicker(qs('#btn-sunday-move-to'), async date => {
-    if (!confirm(`Move all songs from Upcoming Sunday Worship into the ${formatDMYLong(date)} archive?\n\nThe upcoming list will be emptied.`)) return;
+    if (!(await showConfirm(`Move all songs into the ${formatDMYLong(date)} archive?`, 'Move', false))) return;
     try {
       await archiveSongsToDate(date);
       showToast(`Moved to ${formatDMYLong(date)}. Upcoming list is now empty.`);
@@ -1186,7 +1211,7 @@ function renderRosterPrev() {
 // Remove one archived roster week from roster/sundayHistory (admin only)
 async function removePrevRosterArchive(date) {
   if (!isAdmin()) { showToast('Only admins can remove previous rosters.'); return; }
-  if (!confirm(`Remove the roster for ${formatDMYLong(date)} from Previous Sunday Rosters?\n\nThis cannot be undone.`)) return;
+  if (!(await showConfirm(`Remove the roster for ${formatDMYLong(date)} from Previous Sunday Rosters?`, 'Remove', true))) return;
   try {
     await ensureAnonAuthForSunday();
     const archives = rosterHistory.filter(a => a.date !== date);
@@ -1394,7 +1419,7 @@ async function removeRosterRole(id) {
   if (!canManageRoster()) { showToast('You do not have permission to manage roles.'); return; }
   const role = rosterRoles.find(r => r.id === id);
   if (!role) return;
-  if (!confirm(`Remove role "${role.name}"?`)) return;
+  if (!(await showConfirm(`Remove role "${role.name}"?`, 'Remove', true))) return;
   try {
     await ensureAnonAuthForSunday();
     await saveRosterRoles(rosterRoles.filter(r => r.id !== id));
@@ -1414,7 +1439,7 @@ async function removeRosterUser(id) {
   if (!canManageRoster()) { showToast('You do not have permission to manage roster members.'); return; }
   const user = rosterUsers.find(u => u.id === id);
   if (!user) return;
-  if (!confirm(`Remove roster member "${user.name}"?`)) return;
+  if (!(await showConfirm(`Remove roster member "${user.name}"?`, 'Remove', true))) return;
   try {
     await ensureAnonAuthForSunday();
     await saveRosterUsers(rosterUsers.filter(u => u.id !== id));
@@ -1444,7 +1469,7 @@ async function archiveRosterToDate(date) {
 qs('#btn-roster-move').addEventListener('click', async () => {
   if (!isAdmin()) { showToast('Only admins can do this.'); return; }
   if (!rosterSunday.assignments.length) { showToast('No assignments to move.'); return; }
-  if (!confirm('Move the upcoming Sunday roster into Previous Rosters?\n\nThe upcoming roster will be emptied.')) return;
+  if (!(await showConfirm('Move the upcoming Sunday roster into Previous Rosters?', 'Move', false))) return;
   try {
     // File the roster under the Sunday it belongs to: the stored week when that
     // week has already begun (not a future Sunday), otherwise this week's Sunday
@@ -1465,7 +1490,7 @@ qs('#btn-roster-move-to').addEventListener('click', () => {
   if (!isAdmin()) { showToast('Only admins can do this.'); return; }
   if (!rosterSunday.assignments.length) { showToast('No assignments to move.'); return; }
   toggleMovePicker(qs('#btn-roster-move-to'), async date => {
-    if (!confirm(`Move the upcoming Sunday roster into the ${formatDMYLong(date)} archive?\n\nThe upcoming roster will be emptied.`)) return;
+    if (!(await showConfirm(`Move the upcoming Sunday roster into the ${formatDMYLong(date)} archive?`, 'Move', false))) return;
     try {
       await archiveRosterToDate(date);
       showToast(`Moved to ${formatDMYLong(date)}.`);
@@ -1730,7 +1755,7 @@ function renderUserList() {
       const idx = parseInt(btn.dataset.removeUser, 10);
       const u = usersCache[idx];
       if (!u) return;
-      if (!confirm(`Remove user "${u.username}"?`)) return;
+      if (!(await showConfirm(`Remove user "${u.username}"?`, 'Remove', true))) return;
       const next = usersCache.filter((_, i) => i !== idx);
       try { await saveUsers(next); renderUserList(); showToast('User removed.'); }
       catch (ex) { showToast('Could not remove user: ' + (ex.message || ex)); }
@@ -1917,7 +1942,7 @@ qs('#song-form').addEventListener('submit', async e => {
 async function confirmDelete(id) {
   if (!canDelete()) { showToast('You do not have permission to delete songs.'); return; }
   const s = allSongs.find(x => x.id === id);
-  if (!s || !confirm(`Delete "${s.title}"? This cannot be undone.`)) return;
+  if (!s || !(await showConfirm(`Delete "${s.title}"?`, 'Delete', true))) return;
   try { await db.collection('songs').doc(id).delete(); showToast('Song deleted.'); }
   catch (err) { showToast(`Delete failed: ${err.message}`); }
 }
@@ -2764,3 +2789,4 @@ qs('#btn-bg-remove').addEventListener('click', async () => {
     qs('#bg-status').textContent = 'Could not remove: ' + (ex.message || ex);
   }
 });
+
