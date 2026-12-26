@@ -350,7 +350,7 @@ body.has-bg::after {
 .btn--sunday:hover { background: var(--color-amber-tint); }
 .btn--sunday.is-on { background: var(--color-amber); color: #fff; border-color: #a07800; }
 /* The Sunday add button is visible to everyone, so show it always */
-.song-card__sunday { display: flex; flex-shrink: 0; gap: .375rem; flex-wrap: wrap; margin-left: auto; }
+.song-card__sunday { display: flex; flex-shrink: 0; gap: .375rem; flex-wrap: wrap; justify-content: flex-end; grid-column: 2; grid-row: 1; }
 
 /* "+ Past Sunday" button (admin/editor only) — compact, secondary to the ★ button */
 .btn--past-sunday { font-size: .75rem; padding: .2rem .55rem; min-height: 34px; }
@@ -506,26 +506,26 @@ body.has-bg::after {
 .chart-collapse { min-width: 0; max-width: 100%; overflow: visible; }
 .song-card:hover { box-shadow: 0 2px 8px rgba(44,36,22,.14); }
 .song-card__header {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto;
   align-items: center;
-  gap: .4rem;
+  gap: .4rem .75rem;
   padding: .6rem 1rem;
   cursor: pointer;
   user-select: none;
-  flex-wrap: wrap;
 }
 .song-card__title {
   font-family: var(--font-serif);
   font-size: .9375rem;
   font-weight: 600;
-  flex: 1 1 100%;   /* full width — own line */
   min-width: 0;
   white-space: normal;
-  overflow: visible;
-  text-overflow: unset;
   word-break: break-word;
+  grid-column: 1;
+  grid-row: 1;
 }
-.song-card__badges { display: flex; align-items: center; gap: .375rem; flex-shrink: 0; flex-wrap: wrap; margin-left: auto; }
+.song-card__badges { display: flex; align-items: center; gap: .375rem; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; grid-column: 2; grid-row: 1; }
 
 /* Key badge */
 .key-badge {
@@ -562,7 +562,7 @@ body.has-bg::after {
 .yt-link:hover { color: #900; }
 
 /* Editor actions */
-.song-card__actions { display: none; gap: .375rem; flex-shrink: 0; margin-left: auto; }
+.song-card__actions { display: none; gap: .375rem; flex-shrink: 0; justify-content: flex-end; grid-column: 2; grid-row: 1; }
 .is-editor .song-card__actions { display: flex; }
 
 /* Expanded detail */
@@ -1050,7 +1050,7 @@ dialog.modal::backdrop { background: rgba(44,36,22,.45); backdrop-filter: blur(2
   .app-header__title { font-size: 1.2rem; }
   .toolbar { margin-top: 1rem; }
   .song-card__title  { font-size: .875rem; }
-  .song-card__header { gap: .4rem; }
+  .song-card__header { gap: .3rem .5rem; }
   .form-grid { grid-template-columns: 1fr; }
   .modal__inner { padding: 1.25rem; }
   /* Make action buttons full-width & stacked on small screens */
