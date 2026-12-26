@@ -367,10 +367,10 @@ function fullSongCardHtml(song, opts = {}) {
   let sundayBtn = '';
   // "+ Past Sunday" — append this song to one of the archived Sunday lists
   // (admin/editor only; hidden for public visitors and read-only users).
-  const pastBtn = (sundayMode === 'toggle' && !opts.hideEdit && canEdit())
+  const pastBtn = (sundayMode === 'toggle' && !opts.hideEdit && !opts.sundayCompact && canEdit())
     ? `<button class="btn btn--sm btn--outline btn--past-sunday" data-action="past-sunday" aria-label="Add ${song.title} to a past Sunday">🗓 + Past Sunday</button>`
     : '';
-  if (sundayMode === 'toggle') {
+  if (sundayMode === 'toggle' && !opts.sundayCompact) {
     sundayBtn = `<div class="song-card__sunday">
       <button class="btn btn--sm btn--sunday${sundayIds.includes(song.id) ? ' is-on' : ''}" data-action="sunday" aria-label="Toggle Sunday for ${song.title}">
         ${sundayIds.includes(song.id) ? '✓ On Sunday' : '★ Add to Sunday'}
@@ -378,9 +378,12 @@ function fullSongCardHtml(song, opts = {}) {
       ${pastBtn}
     </div>`;
   } else if (sundayMode === 'remove') {
-    sundayBtn = `<div class="song-card__sunday">
-      <button class="btn btn--sm btn--icon-x" data-action="sunday-remove" aria-label="Remove ${song.title} from Sunday" title="Remove from Sunday">✕</button>
-    </div>`;
+    // ✕ remove is admin/editor only — public visitors get no remove button
+    if (canEdit()) {
+      sundayBtn = `<div class="song-card__sunday">
+        <button class="btn btn--sm btn--icon-x" data-action="sunday-remove" aria-label="Remove ${song.title} from Sunday" title="Remove from Sunday">✕</button>
+      </div>`;
+    }
   }
 
   const editDelete = (!opts.hideEdit) ? `<div class="song-card__actions">
@@ -393,10 +396,10 @@ function fullSongCardHtml(song, opts = {}) {
       <span class="song-card__title">${song.title}</span>
       <div class="song-card__badges">
         ${renderKeyBadge(song.key)}
-        ${isNonEmpty(song.fTranspose) ? renderKeyBadge(song.fTranspose, 'female') : ''}
-        ${renderTimeSig(song.timeSignature)}
-        ${isNonEmpty(song.language) ? `<span class="lang-tag">${song.language}</span>` : ''}
-        ${isNonEmpty(song.youtube)  ? `<a class="yt-link" href="${song.youtube}" target="_blank" rel="noopener" aria-label="Watch on YouTube">&#9654;</a>` : ''}
+        ${opts.sundayCompact ? '' : (isNonEmpty(song.fTranspose) ? renderKeyBadge(song.fTranspose, 'female') : '')}
+        ${opts.sundayCompact ? '' : renderTimeSig(song.timeSignature)}
+        ${opts.sundayCompact ? '' : (isNonEmpty(song.language) ? `<span class="lang-tag">${song.language}</span>` : '')}
+        ${opts.sundayCompact ? '' : (isNonEmpty(song.youtube)  ? `<a class="yt-link" href="${song.youtube}" target="_blank" rel="noopener" aria-label="Watch on YouTube">&#9654;</a>` : '')}
       </div>
       ${sundayBtn}
       ${editDelete}
@@ -629,8 +632,9 @@ async function addSongToPastSunday(songId, date) {
 }
 
 function sundayCardHtml(song) {
-  // Full card (expandable details + chords/lyrics), with ✕ remove and no edit/delete
-  return fullSongCardHtml(song, { sundayAction: 'remove', hideEdit: true });
+  // Compact collapsed row (title + key badge + admin/editor ✕ remove); the
+  // full expandable detail (chords/lyrics, details/notes, transpose) opens on click.
+  return fullSongCardHtml(song, { sundayAction: 'remove', hideEdit: true, sundayCompact: true });
 }
 
 function renderSunday() {
@@ -1471,7 +1475,7 @@ qs('#btn-roster-move-to').addEventListener('click', () => {
 // ── Firestore subscription ─────────────────────────────────────────────────
 qs('#song-list').innerHTML = '<div class="spinner"></div>';
 db.collection('songs').orderBy('title').onSnapshot(
-  snap => { allSongs = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderChips(); applyFilters(); },
+  snap => { allSongs = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderChips(); applyFilters(); renderSunday(); },
   err  => { console.error(err); qs('#song-list').innerHTML = '<p class="empty-state">Could not load songs. Check your connection.<br/><button class="btn btn--outline" onclick="location.reload()">Retry</button></p>'; }
 );
 
