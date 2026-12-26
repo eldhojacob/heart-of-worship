@@ -342,6 +342,11 @@ function renderChips() {
 function fullSongCardHtml(song, opts = {}) {
   const sundayMode = opts.sundayAction || 'toggle';
   const detailRows = [
+    // Time signature and language shown at the top of the expanded section
+    (isNonEmpty(song.timeSignature) || isNonEmpty(song.language)) ? `<div class="detail-row detail-row--meta">
+      ${isNonEmpty(song.timeSignature) ? `<span class="detail-row__label">Time</span><span>${song.timeSignature}</span>` : ''}
+      ${isNonEmpty(song.language) ? `<span class="detail-row__label" style="margin-left:.75rem;">Language</span><span>${song.language}</span>` : ''}
+    </div>` : '',
     song.artist  && isNonEmpty(song.artist)  ? `<div class="detail-row"><span class="detail-row__label">Artist</span><span>${song.artist}</span></div>` : '',
     song.details && isNonEmpty(song.details) ? `<div class="detail-row"><span class="detail-row__label">Details</span><span>${song.details}</span></div>` : '',
     song.notes   && isNonEmpty(song.notes)   ? `<div class="detail-row"><span class="detail-row__label">Notes</span><span>${song.notes}</span></div>` : '',
@@ -397,8 +402,6 @@ function fullSongCardHtml(song, opts = {}) {
       <div class="song-card__badges">
         ${renderKeyBadge(song.key)}
         ${opts.sundayCompact ? '' : (isNonEmpty(song.fTranspose) ? renderKeyBadge(song.fTranspose, 'female') : '')}
-        ${opts.sundayCompact ? '' : renderTimeSig(song.timeSignature)}
-        ${opts.sundayCompact ? '' : (isNonEmpty(song.language) ? `<span class="lang-tag">${song.language}</span>` : '')}
         ${opts.sundayCompact ? '' : (isNonEmpty(song.youtube)  ? `<a class="yt-link" href="${song.youtube}" target="_blank" rel="noopener" aria-label="Watch on YouTube">&#9654;</a>` : '')}
       </div>
       ${sundayBtn}

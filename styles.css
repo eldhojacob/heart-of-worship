@@ -516,7 +516,7 @@ body.has-bg::after {
 }
 .song-card__title {
   font-family: var(--font-serif);
-  font-size: 1.0625rem;
+  font-size: .9375rem;
   font-weight: 600;
   flex: 1 1 0;
   min-width: 0;
@@ -1048,7 +1048,7 @@ dialog.modal::backdrop { background: rgba(44,36,22,.45); backdrop-filter: blur(2
   .app-header { padding: .625rem .875rem; }
   .app-header__title { font-size: 1.2rem; }
   .toolbar { margin-top: 1rem; }
-  .song-card__title  { font-size: 1rem; flex-basis: auto; }
+  .song-card__title  { font-size: .875rem; flex-basis: auto; }
   .song-card__header { gap: .4rem; }
   .form-grid { grid-template-columns: 1fr; }
   .modal__inner { padding: 1.25rem; }
