@@ -201,6 +201,7 @@ let songsVisible = false; // the song list is hidden on landing until shown
 let sundayIds    = [];    // song IDs on the Upcoming Sunday Worship list
 let sundayWeek   = '';    // ISO date (yyyy-mm-dd) of the upcoming Sunday this list is for
 let sundayHistory = [];   // [{ date: 'yyyy-mm-dd', songIds: [...] }]
+let offeringSongId = null; // id of the single Offering Song for the upcoming Sunday
 
 // Worship Roster state (Firestore collection 'roster')
 let rosterRoles     = [];   // [{ id, name }] from roster/roles
@@ -400,18 +401,25 @@ function fullSongCardHtml(song, opts = {}) {
   const pastBtn = (sundayMode === 'toggle' && !opts.hideEdit && !opts.sundayCompact && canEdit())
     ? `<button class="btn btn--sm btn--outline btn--past-sunday" data-action="past-sunday" aria-label="Add ${song.title} to a past Sunday">🗓 + Past Sunday</button>`
     : '';
+  // 🎁 Offering — same public visibility as the ★ Add to Sunday button
+  const offeringBtn = (sundayMode === 'toggle' && !opts.sundayCompact)
+    ? `<button class="btn btn--sm btn--offering${offeringSongId === song.id ? ' is-on' : ''}" data-action="offering" aria-label="Toggle Offering for ${song.title}">
+        ${offeringSongId === song.id ? '✓ Offering' : '🎁 Offering'}
+      </button>`
+    : '';
   if (sundayMode === 'toggle' && !opts.sundayCompact) {
     sundayBtn = `<div class="song-card__sunday">
       <button class="btn btn--sm btn--sunday${sundayIds.includes(song.id) ? ' is-on' : ''}" data-action="sunday" aria-label="Toggle Sunday for ${song.title}">
         ${sundayIds.includes(song.id) ? '✓ On Sunday' : '★ Add to Sunday'}
       </button>
       ${pastBtn}
+      ${offeringBtn}
     </div>`;
   } else if (sundayMode === 'remove') {
     // ✕ remove is admin/editor only — public visitors get no remove button
     if (canEdit()) {
       sundayBtn = `<div class="song-card__sunday">
-        <button class="btn btn--sm btn--icon-x" data-action="sunday-remove" aria-label="Remove ${song.title} from Sunday" title="Remove from Sunday">✕</button>
+        <button class="btn btn--sm btn--icon-x" data-action="${opts.removeAction || 'sunday-remove'}" aria-label="Remove ${song.title} from Sunday" title="Remove from Sunday">✕</button>
       </div>`;
     }
   }
@@ -448,6 +456,8 @@ function wireCardEvents(container) {
     qs('[data-action="delete"]',        card)?.addEventListener('click', e => { e.stopPropagation(); confirmDelete(card.dataset.id); });
     qs('[data-action="sunday"]',        card)?.addEventListener('click', e => { e.stopPropagation(); toggleSunday(card.dataset.id); });
     qs('[data-action="sunday-remove"]', card)?.addEventListener('click', e => { e.stopPropagation(); toggleSunday(card.dataset.id); });
+    qs('[data-action="offering"]',        card)?.addEventListener('click', e => { e.stopPropagation(); toggleOffering(card.dataset.id); });
+    qs('[data-action="offering-remove"]', card)?.addEventListener('click', e => { e.stopPropagation(); toggleOffering(card.dataset.id); });
     qs('[data-action="past-sunday"]',   card)?.addEventListener('click', e => { e.stopPropagation(); togglePastSundayPicker(card); });
     // Chord/Lyrics view buttons
     const viewBtns = qsa('[data-view]', card);
@@ -524,6 +534,7 @@ db.collection('config').doc('sunday').onSnapshot(
     const data = snap.exists ? snap.data() : {};
     sundayIds  = Array.isArray(data.songIds) ? data.songIds : [];
     sundayWeek = data.weekDate || '';
+    offeringSongId = isNonEmpty(data.offeringSongId) ? data.offeringSongId : null;
     maybeArchivePastWeek();   // auto-roll the week if it's in the past
     renderSunday();
     applyFilters();
@@ -551,14 +562,14 @@ async function maybeArchivePastWeek() {
   archiveInFlight = true;
   try {
     await ensureAnonAuthForSunday();
-    // Archive the old week only if it had songs
-    if (sundayIds.length) {
-      const existing = sundayHistory.filter(a => a.date !== sundayWeek);
-      const archives = [{ date: sundayWeek, songIds: sundayIds }, ...existing].slice(0, 52); // keep ~1 year
+    // Archive the old week if it had any songs (regular + offering, deduplicated)
+    const ids = [...new Set([...sundayIds, ...(offeringSongId ? [offeringSongId] : [])])];
+    if (ids.length) {
+      const archives = mergeSongArchive(sundayHistory, sundayWeek, ids);
       await db.collection('config').doc('sundayHistory').set({ archives }, { merge: true });
     }
     // Reset current list for the new upcoming Sunday
-    await db.collection('config').doc('sunday').set({ songIds: [], weekDate: todayUpcoming }, { merge: true });
+    await db.collection('config').doc('sunday').set({ songIds: [], offeringSongId: null, weekDate: todayUpcoming }, { merge: true });
   } catch (ex) {
     console.error('archive error:', ex);
   } finally {
@@ -566,31 +577,69 @@ async function maybeArchivePastWeek() {
   }
 }
 
+// Cooldown guard shared by the Sunday and Offering toggles: a song cannot be
+// added to the upcoming Sunday if it was sung recently — 5 months for
+// Malayalam, 6 weeks for English and for songs with no language set.
+// Returns the blocking history entry context, or null when the song is allowed.
+function cooldownBlockFor(id) {
+  const song = allSongs.find(s => s.id === id);
+  const lang = (song && isNonEmpty(song.language)) ? song.language.trim().toLowerCase() : '';
+  const isMalayalam = lang === 'malayalam';
+  const cutoff = new Date();
+  if (isMalayalam) {
+    cutoff.setMonth(cutoff.getMonth() - 5);
+  } else {
+    cutoff.setDate(cutoff.getDate() - 42); // 6 weeks
+  }
+  const recent = sundayHistory
+    .filter(entry => (Array.isArray(entry.songIds) ? entry.songIds : []).includes(id)
+      && new Date(entry.date) >= cutoff)
+    .sort((a, b) => (a.date < b.date ? 1 : -1))[0]; // most recent first
+  return recent ? { song, entry: recent, isMalayalam } : null;
+}
+
+function cooldownToast(block) {
+  const limit = block.isMalayalam ? '5 months' : '6 weeks';
+  showToast('⛔ "' + (block.song ? block.song.title : 'This song') + '" was sung on ' + formatDMYLong(block.entry.date) + ' — cannot add within ' + limit + '.');
+}
+
+// Toggle this song as the ONE Offering Song for the upcoming Sunday. Public
+// visitors can toggle it, exactly like the ★ Add to Sunday button.
+async function toggleOffering(id) {
+  if (offeringSongId === id) {
+    try {
+      await ensureAnonAuthForSunday();
+      await db.collection('config').doc('sunday').set({ offeringSongId: null }, { merge: true });
+      showToast('Offering song removed.');
+    } catch (ex) {
+      console.error(ex);
+      showToast('Could not update the Offering Song: ' + (ex.message || ex));
+    }
+    return;
+  }
+  if (offeringSongId) {
+    const current = allSongs.find(s => s.id === offeringSongId);
+    showToast('⛔ "' + (current ? current.title : 'Another song') + '" is already set as the Offering Song. Remove it first.');
+    return;
+  }
+  const block = cooldownBlockFor(id);
+  if (block) { cooldownToast(block); return; }
+  try {
+    await ensureAnonAuthForSunday();
+    await db.collection('config').doc('sunday').set({ offeringSongId: id }, { merge: true });
+    showToast('Set as the Offering Song.');
+  } catch (ex) {
+    console.error(ex);
+    showToast('Could not update the Offering Song: ' + (ex.message || ex));
+  }
+}
+
 async function toggleSunday(id) {
   const removing = sundayIds.includes(id);
 
-  // Cooldown guard: a song cannot be added to the upcoming Sunday if it was
-  // sung recently — 5 months for Malayalam, 6 weeks for English and for songs
-  // with no language set. Removing a song is never blocked.
   if (!removing) {
-    const song = allSongs.find(s => s.id === id);
-    const lang = (song && isNonEmpty(song.language)) ? song.language.trim().toLowerCase() : '';
-    const isMalayalam = lang === 'malayalam';
-    const cutoff = new Date();
-    if (isMalayalam) {
-      cutoff.setMonth(cutoff.getMonth() - 5);
-    } else {
-      cutoff.setDate(cutoff.getDate() - 42); // 6 weeks
-    }
-    const recent = sundayHistory
-      .filter(entry => (Array.isArray(entry.songIds) ? entry.songIds : []).includes(id)
-        && new Date(entry.date) >= cutoff)
-      .sort((a, b) => (a.date < b.date ? 1 : -1))[0]; // most recent first
-    if (recent) {
-      const limit = isMalayalam ? '5 months' : '6 weeks';
-      showToast('⛔ "' + (song ? song.title : 'This song') + '" was sung on ' + formatDMYLong(recent.date) + ' — cannot add within ' + limit + '.');
-      return;
-    }
+    const block = cooldownBlockFor(id);
+    if (block) { cooldownToast(block); return; }
   }
 
   const next = removing ? sundayIds.filter(x => x !== id) : [...sundayIds, id];
@@ -661,17 +710,18 @@ async function addSongToPastSunday(songId, date) {
   }
 }
 
-function sundayCardHtml(song) {
+function sundayCardHtml(song, opts = {}) {
   // Compact collapsed row (title + key badge + admin/editor ✕ remove); the
   // full expandable detail (chords/lyrics, details/notes, transpose) opens on click.
-  return fullSongCardHtml(song, { sundayAction: 'remove', hideEdit: true, sundayCompact: true });
+  return fullSongCardHtml(song, { sundayAction: 'remove', hideEdit: true, sundayCompact: true, removeAction: opts.removeAction });
 }
 
 function renderSunday() {
   const clearBtn = qs('#btn-sunday-clear');
   const mlWrap   = qs('#sunday-list-malayalam');
   const enWrap   = qs('#sunday-list-english');
-  if (!mlWrap || !enWrap) return;
+  const offWrap  = qs('#sunday-list-offering');
+  if (!clearBtn || !mlWrap || !enWrap) return;
 
   // Show the upcoming Sunday's date
   const dateEl = qs('#sunday-date');
@@ -682,12 +732,15 @@ function renderSunday() {
 
   // Resolve IDs → song objects, preserving chosen order
   const songs = sundayIds.map(id => allSongs.find(s => s.id === id)).filter(Boolean);
+  // The single Offering Song (null when unset, or when the stored id points at
+  // a song that no longer exists)
+  const offeringSong = offeringSongId ? allSongs.find(s => s.id === offeringSongId) : null;
 
-  clearBtn.hidden = !isAdmin() || songs.length === 0;
+  clearBtn.hidden = !isAdmin() || (!songs.length && !offeringSong);
   const moveBtn = qs('#btn-sunday-move');
-  if (moveBtn) moveBtn.hidden = !isAdmin() || songs.length === 0;
+  if (moveBtn) moveBtn.hidden = !isAdmin() || (!songs.length && !offeringSong);
   const moveToBtn = qs('#btn-sunday-move-to');
-  if (moveToBtn) moveToBtn.hidden = !isAdmin() || songs.length === 0;
+  if (moveToBtn) moveToBtn.hidden = !isAdmin() || (!songs.length && !offeringSong);
 
   const isMalayalam = s => (s.language || '').trim().toLowerCase() === 'malayalam';
   const ml = songs.filter(isMalayalam);
@@ -699,9 +752,15 @@ function renderSunday() {
   enWrap.innerHTML = en.length
     ? en.map(sundayCardHtml).join('')
     : '<p class="sunday-empty">No English songs added yet.</p>';
+  if (offWrap) {
+    offWrap.innerHTML = offeringSong
+      ? sundayCardHtml(offeringSong, { removeAction: 'offering-remove' })
+      : '<p class="sunday-empty">No offering song added yet.</p>';
+  }
 
   wireCardEvents(mlWrap);
   wireCardEvents(enWrap);
+  if (offWrap) wireCardEvents(offWrap);
 
   // Compact read-only roster summary (populated on every render/open)
   const rosterSummary = qs('#sunday-roster-summary');
@@ -807,10 +866,10 @@ async function removePrevSundayArchive(date) {
 
 qs('#btn-sunday-clear').addEventListener('click', async () => {
   if (!isAdmin()) { showToast('Only admins can clear the Sunday list.'); return; }
-  if (!(await showConfirm('Clear ALL songs from the Upcoming Sunday Worship list?', 'Clear all', true))) return;
+  if (!(await showConfirm('Clear ALL songs, including the Offering Song, from the Upcoming Sunday Worship list?', 'Clear all', true))) return;
   try {
     await ensureAnonAuthForSunday();
-    await db.collection('config').doc('sunday').set({ songIds: [] }, { merge: true });
+    await db.collection('config').doc('sunday').set({ songIds: [], offeringSongId: null }, { merge: true });
     showToast('Sunday list cleared.');
   } catch (ex) {
     console.error(ex);
@@ -842,9 +901,11 @@ function mergeRosterArchive(history, date, assignments) {
 // empty the upcoming list and roll the week FORWARD to a new upcoming Sunday.
 async function archiveSongsToDate(date) {
   await ensureAnonAuthForSunday();
-  const archives = mergeSongArchive(sundayHistory, date, sundayIds);
+  // Archive regular songs + the offering song (deduplicated) under `date`
+  const ids = [...new Set([...sundayIds, ...(offeringSongId ? [offeringSongId] : [])])];
+  const archives = mergeSongArchive(sundayHistory, date, ids);
   await db.collection('config').doc('sundayHistory').set({ archives }, { merge: true });
-  await db.collection('config').doc('sunday').set({ songIds: [], weekDate: nextWeekDateAfter(date, sundayWeek) }, { merge: true });
+  await db.collection('config').doc('sunday').set({ songIds: [], offeringSongId: null, weekDate: nextWeekDateAfter(date, sundayWeek) }, { merge: true });
 }
 
 // Inline "Move to…" picker: quick buttons for the last 4 Sundays plus a free
@@ -889,7 +950,7 @@ function toggleMovePicker(anchorBtn, onPick) {
 // because the song IDs are removed from config/sunday (live-synced).
 qs('#btn-sunday-move').addEventListener('click', async () => {
   if (!isAdmin()) { showToast('Only admins can do this.'); return; }
-  if (!sundayIds.length) { showToast('No songs to move.'); return; }
+  if (!sundayIds.length && !offeringSongId) { showToast('No songs to move.'); return; }
   if (!(await showConfirm('Move all songs from Upcoming Sunday Worship into Previous Sundays?', 'Move', false))) return;
   try {
     // File the worship under the Sunday it belongs to: the stored week when that
@@ -910,7 +971,7 @@ qs('#btn-sunday-move').addEventListener('click', async () => {
 // "Move to…" — archive the current Sunday songs under a SPECIFIC past Sunday
 qs('#btn-sunday-move-to').addEventListener('click', () => {
   if (!isAdmin()) { showToast('Only admins can do this.'); return; }
-  if (!sundayIds.length) { showToast('No songs to move.'); return; }
+  if (!sundayIds.length && !offeringSongId) { showToast('No songs to move.'); return; }
   toggleMovePicker(qs('#btn-sunday-move-to'), async date => {
     if (!(await showConfirm(`Move all songs into the ${formatDMYLong(date)} archive?`, 'Move', false))) return;
     try {

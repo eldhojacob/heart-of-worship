@@ -354,6 +354,10 @@ body.has-bg::after {
 
 /* "+ Past Sunday" button (admin/editor only) — compact, secondary to the ★ button */
 .btn--past-sunday { font-size: .7rem; padding: .15rem .4rem; min-height: 26px; }
+/* 🎁 Offering Song toggle button (everyone) — purple to stand apart from the amber ★ button */
+.btn--offering { background: transparent; color: #6b21a8; border-color: #6b21a8; font-size: .7rem; padding: .15rem .45rem; min-height: 26px; }
+.btn--offering:hover { background: #f1e6f8; }
+.btn--offering.is-on { background: #6b21a8; color: #fff; border-color: #6b21a8; }
 /* Inline past-Sunday picker shown under the card header */
 .past-sunday-picker {
   flex-basis: 100%;
