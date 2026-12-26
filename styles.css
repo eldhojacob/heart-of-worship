@@ -346,11 +346,11 @@ body.has-bg::after {
 .prev-week__song { font-size: .85rem; padding: .15rem 0; display: flex; gap: .5rem; align-items: center; }
 
 /* Sunday toggle button on cards */
-.btn--sunday { background: transparent; color: var(--color-amber); border-color: var(--color-amber); }
+.btn--sunday { background: transparent; color: var(--color-amber); border-color: var(--color-amber); font-size: .75rem; padding: .2rem .55rem; min-height: 28px; }
 .btn--sunday:hover { background: var(--color-amber-tint); }
 .btn--sunday.is-on { background: var(--color-amber); color: #fff; border-color: #a07800; }
 /* The Sunday add button is visible to everyone, so show it always */
-.song-card__sunday { display: flex; flex-shrink: 0; gap: .375rem; flex-wrap: wrap; }
+.song-card__sunday { display: flex; flex-shrink: 0; gap: .375rem; flex-wrap: wrap; margin-left: auto; }
 
 /* "+ Past Sunday" button (admin/editor only) — compact, secondary to the ★ button */
 .btn--past-sunday { font-size: .75rem; padding: .2rem .55rem; min-height: 34px; }
@@ -508,23 +508,24 @@ body.has-bg::after {
 .song-card__header {
   display: flex;
   align-items: center;
-  gap: .5rem;
+  gap: .4rem;
   padding: .6rem 1rem;
   cursor: pointer;
   user-select: none;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 .song-card__title {
   font-family: var(--font-serif);
   font-size: .9375rem;
   font-weight: 600;
-  flex: 1 1 0;
+  flex: 1 1 100%;   /* full width — own line */
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+  word-break: break-word;
 }
-.song-card__badges { display: flex; align-items: center; gap: .375rem; flex-shrink: 0; flex-wrap: wrap; }
+.song-card__badges { display: flex; align-items: center; gap: .375rem; flex-shrink: 0; flex-wrap: wrap; margin-left: auto; }
 
 /* Key badge */
 .key-badge {
@@ -561,7 +562,7 @@ body.has-bg::after {
 .yt-link:hover { color: #900; }
 
 /* Editor actions */
-.song-card__actions { display: none; gap: .375rem; flex-shrink: 0; }
+.song-card__actions { display: none; gap: .375rem; flex-shrink: 0; margin-left: auto; }
 .is-editor .song-card__actions { display: flex; }
 
 /* Expanded detail */
@@ -1048,7 +1049,7 @@ dialog.modal::backdrop { background: rgba(44,36,22,.45); backdrop-filter: blur(2
   .app-header { padding: .625rem .875rem; }
   .app-header__title { font-size: 1.2rem; }
   .toolbar { margin-top: 1rem; }
-  .song-card__title  { font-size: .875rem; flex-basis: auto; }
+  .song-card__title  { font-size: .875rem; }
   .song-card__header { gap: .4rem; }
   .form-grid { grid-template-columns: 1fr; }
   .modal__inner { padding: 1.25rem; }
