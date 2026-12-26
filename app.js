@@ -122,19 +122,6 @@ function transposeChordLine(line, semitones, useFlats) {
   });
 }
 
-// Lyrics-only view: drop chord lines, keep section labels + lyrics + spacing
-function renderLyricsOnly(text) {
-  const lines = String(text).replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
-  const html = lines.map(line => {
-    if (line.trim() === '') return `<div class="chart-line chart-line--blank">&nbsp;</div>`;
-    const trimmed = line.trim();
-    if (/^\[.*\]$/.test(trimmed)) return `<div class="chart-line chart-label">${escapeHtml(line)}</div>`;
-    if (isChordLine(line)) return null; // mark chord lines for removal (keep blanks)
-    return `<div class="chart-line">${escapeHtml(line.trimEnd())}</div>`;
-  }).filter(x => x !== null).join('');
-  return html;
-}
-
 function renderChordChart(text, semitones = 0, useFlats = false) {
   // Normalise all newline styles, then render each line as its own block so
   // line breaks are guaranteed regardless of surrounding flex/CSS.
@@ -378,11 +365,7 @@ function fullSongCardHtml(song, opts = {}) {
     song.notes   && isNonEmpty(song.notes)   ? `<div class="detail-row"><span class="detail-row__label">Notes</span><span>${song.notes}</span></div>` : '',
     song.youtube && isNonEmpty(song.youtube) ? `<div class="detail-row"><span class="detail-row__label">Video</span><a href="${song.youtube}" target="_blank" rel="noopener">${song.youtube}</a></div>` : '',
     isNonEmpty(song.chart) ? `<div class="detail-row" style="flex-direction:column; align-items:stretch;">
-      <div class="chart-view-buttons">
-        <button class="btn btn--sm btn--outline" data-view="chords" data-song="${song.id}">🎵 With Chords</button>
-        <button class="btn btn--sm btn--outline" data-view="lyrics" data-song="${song.id}">📝 Lyrics only</button>
-      </div>
-      <div class="chart-collapse" data-chart-collapse="${song.id}" hidden>
+      <div class="chart-collapse" data-chart-collapse="${song.id}">
         <div class="chart-toolbar" data-toolbar-for="${song.id}">
           <label class="transpose-ctl">Transpose to:
             <select class="transpose-select" data-song="${song.id}" data-origkey="${(song.key||'C').replace(/m$/,'')}">
@@ -393,6 +376,7 @@ function fullSongCardHtml(song, opts = {}) {
         <div class="chart-scroll"><div class="chord-chart" data-chart-for="${song.id}">${renderChordChart(song.chart)}</div></div>
       </div>
     </div>` : '',
+    !isNonEmpty(song.chart) ? `<div class="detail-row"><span class="detail-row__label">Chords</span><span>No chords available</span></div>` : '',
   ].filter(Boolean).join('');
 
   let sundayBtn = '';
@@ -459,43 +443,6 @@ function wireCardEvents(container) {
     qs('[data-action="offering"]',        card)?.addEventListener('click', e => { e.stopPropagation(); toggleOffering(card.dataset.id); });
     qs('[data-action="offering-remove"]', card)?.addEventListener('click', e => { e.stopPropagation(); toggleOffering(card.dataset.id); });
     qs('[data-action="past-sunday"]',   card)?.addEventListener('click', e => { e.stopPropagation(); togglePastSundayPicker(card); });
-    // Chord/Lyrics view buttons
-    const viewBtns = qsa('[data-view]', card);
-    viewBtns.forEach(btn => {
-      btn.addEventListener('click', e => {
-        e.stopPropagation();
-        const id    = btn.dataset.song;
-        const view  = btn.dataset.view; // 'chords' | 'lyrics'
-        const song  = allSongs.find(s => s.id === id);
-        if (!song) return;
-        const panel   = qs(`[data-chart-collapse="${id}"]`, card);
-        const chartEl = qs(`[data-chart-for="${id}"]`, card);
-        const toolbar = qs(`[data-toolbar-for="${id}"]`, card);
-
-        // If this view is already active and open, clicking again collapses it
-        if (!panel.hidden && btn.classList.contains('is-active')) {
-          panel.hidden = true;
-          viewBtns.forEach(b => b.classList.remove('is-active'));
-          return;
-        }
-        // Activate the chosen view
-        viewBtns.forEach(b => b.classList.toggle('is-active', b === btn));
-        panel.hidden = false;
-        if (view === 'lyrics') {
-          toolbar.style.display = 'none';            // no transpose for lyrics
-          chartEl.classList.add('chord-chart--wrap'); // lyrics can wrap, no scroll needed
-          // Prefer the stored plain lyrics (Malayalam + English); fall back to
-          // stripping chords from the chart for older songs without a lyrics field.
-          chartEl.innerHTML = renderLyricsOnly(song.lyrics || song.chart);
-        } else {
-          toolbar.style.display = '';                // show transpose
-          chartEl.classList.remove('chord-chart--wrap');
-          const sel = qs('.transpose-select', card);
-          if (sel) sel.value = (song.key || 'C').replace(/m$/, '');
-          chartEl.innerHTML = renderChordChart(song.chart);
-        }
-      });
-    });
     // Transpose dropdown
     const sel = qs('.transpose-select', card);
     if (sel) {
@@ -1924,8 +1871,6 @@ function openEditForm(id) {
     if (el.tagName === 'SELECT') ensureSelectHasValue(el, val);
     el.value = val;
   });
-  // The plain-lyrics helper field is input-only; start it empty on edit
-  const lyr = qs('#f-lyrics'); if (lyr) lyr.value = '';
   qsa('.field__error').forEach(el => el.textContent = '');
   qsa('.field__input').forEach(el => el.classList.remove('is-invalid'));
   qs('#song-form-error').hidden = true;
@@ -1960,8 +1905,7 @@ qs('#song-form').addEventListener('submit', async e => {
     details:       qs('#f-details').value.trim()    || null,
     notes:         qs('#f-notes').value.trim()      || null,
     youtube:       qs('#f-youtube').value.trim()    || null,
-    chart:         buildChart(qs('#f-chart').value, '') || null,
-    lyrics:        null,
+    chart:         buildChart(qs('#f-chart').value) || null,
   };
 
   const errs = validateDraft(draft);
@@ -2303,174 +2247,13 @@ function convertInlineChords(text) {
     .trim();
 }
 
-// Decide how to build the stored chart:
-//  1) Run the normal VerseView parser on the chords field (chords untouched).
-//  2) If a plain-lyrics field is provided, use it to CORRECT the lyric lines
-//     only (replace parsed lyric text with the clean version), line by line,
-//     skipping Malayalam-script lines and leaving all chord lines as-is.
-function buildChart(chordsText, lyricsText) {
+// Decide how to build the stored chart: run the VerseView-aware normaliser on
+// the single Chords & Lyrics paste field. There is no separate
+// lyrics-without-chords path any more.
+function buildChart(chordsText) {
   const hasChords = chordsText && chordsText.trim();
-  const hasLyrics = lyricsText && lyricsText.trim();
-  if (hasChords && hasLyrics) {
-    // Chords field = VerseView "with chords" (chords glued to English words).
-    // Lyrics field = full lyrics (Malayalam line + English line per verse).
-    // Output per verse: Malayalam line, then chord row above the English line.
-    return mergeChordsOverMixedLyrics(chordsText, lyricsText);
-  }
   if (hasChords) return normaliseChart(chordsText);
-  if (hasLyrics) return lyricsText.trim();   // lyrics only, no chords
   return null;
-}
-
-// Extract ordered chord tokens from VerseView glued text.
-// Catches chords glued to a following letter AND standalone chords (space/edge
-// bounded), so we don't drop any chord.
-function extractChordMarkers(chordsText) {
-  const CHORD = /[A-G](?:#|b)?(?:maj|min|aug|dim|sus|add|m)?(?:\d{1,2})?(?:\/[A-G](?:#|b)?)?/y;
-  const src = String(chordsText).replace(/\u00a0/g, ' ');
-  const markers = [];
-  let i = 0;
-  while (i < src.length) {
-    const ch = src[i];
-    if (ch >= 'A' && ch <= 'G') {
-      CHORD.lastIndex = i;
-      const m = CHORD.exec(src);
-      if (m && m[0]) {
-        const next = src[i + m[0].length] || '';
-        const prev = src[i - 1] || '';
-        // Accept if glued to a following letter (Fnandi) OR standalone chord
-        // (preceded by space/start and followed by space/end).
-        const gluedToWord = /[a-zA-Z]/.test(next);
-        const standalone  = (prev === '' || prev === ' ') && (next === '' || next === ' ');
-        if (gluedToWord || standalone) {
-          markers.push(m[0]);
-          i += m[0].length;
-          continue;
-        }
-      }
-    }
-    i++;
-  }
-  return markers;
-}
-
-// Split the Chords field into one chord-group PER English phrase/line.
-// For EACH phrase, return a list of chords with the word index + character
-// offset within that word where the chord sits, so we can re-place every chord
-// (including multiple chords inside one word) above the clean lyric.
-function splitChordGroups(chordsText) {
-  let s = String(chordsText)
-    .replace(/\u00a0/g, ' ')
-    .replace(/\r\n?/g, '\n')
-    .replace(/[ \t]{2,}/g, '\n')
-    .replace(/\n+/g, '\n')
-    .trim();
-  s = s.replace(/(^|\n)\s*\(?\d{1,2}\)?\s+/g, '\n'); // break before verse numbers
-
-  const CHORD = /[A-G](?:#|b)?(?:maj|min|aug|dim|sus|add|m)?(?:\d{1,2})?(?:\/[A-G](?:#|b)?)?/y;
-  const groups = [];
-
-  s.split('\n').forEach(phrase => {
-    if (!phrase.trim()) return;
-    // Walk the phrase, tracking word index + letters seen in the current word.
-    const chords = []; // { chord, wordIdx, offset }
-    let wordIdx = -1;      // increments when a new word starts
-    let letterInWord = 0;  // lyric letters accumulated in current word
-    let inWord = false;
-    let i = 0;
-    while (i < phrase.length) {
-      const ch = phrase[i];
-      if (ch === ' ') { inWord = false; i++; continue; }
-      // try chord at this position
-      if (ch >= 'A' && ch <= 'G') {
-        CHORD.lastIndex = i;
-        const m = CHORD.exec(phrase);
-        const next = phrase[i + (m ? m[0].length : 0)] || '';
-        const prevSpace = (phrase[i-1] || ' ') === ' ';
-        // treat as chord if glued to a following letter, or standalone
-        if (m && m[0] && (/[a-zA-Z]/.test(next) || next === '' || next === ' ')) {
-          if (!inWord) { wordIdx++; letterInWord = 0; inWord = true; }
-          chords.push({ chord: m[0], wordIdx, offset: letterInWord });
-          i += m[0].length;
-          continue;
-        }
-      }
-      // a lyric letter
-      if (!inWord) { wordIdx++; letterInWord = 0; inWord = true; }
-      letterInWord++;
-      i++;
-    }
-    groups.push(chords);
-  });
-  return groups;
-}
-
-// Build the "With Chords" chart: ENGLISH lines only, each with its matching
-// chord group placed above it. Malayalam lines are dropped (they live in the
-// separate Lyrics-only field). Verse numbers become [Verse N] labels.
-function mergeChordsOverMixedLyrics(chordsText, lyricsText) {
-  const groups = splitChordGroups(chordsText);
-  const lines = String(lyricsText).replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/\s+$/, ''));
-
-  const isMalayalam  = l => /[^\u0000-\u024F\s'’.,;:\-()\d]/.test(l);
-  const isLatinLyric = l => l.trim() !== '' && !/^\(?\d{1,2}\)?$/.test(l.trim()) && !isMalayalam(l);
-
-  const out = [];
-  let gIdx = 0;        // which chord group (English line index)
-  let pendingLabel = '';
-
-  lines.forEach(raw => {
-    const line = raw;
-    const trimmed = line.trim();
-    if (trimmed === '') return;                       // skip blanks here
-
-    // Verse number line → remember a label to emit before the next English line
-    if (/^\(?(\d{1,2})\)?$/.test(trimmed)) {
-      pendingLabel = `[Verse ${trimmed.replace(/[()]/g, '')}]`;
-      return;
-    }
-
-    // Malayalam line → skip (not shown in the chords view)
-    if (isMalayalam(line)) return;
-
-    // English line → emit optional label, then ALL chords над the clean line
-    if (isLatinLyric(line)) {
-      const lyric = line.replace(/^\(?\d{1,2}\)?\s+/, '');
-      if (pendingLabel) { if (out.length) out.push(''); out.push(pendingLabel); pendingLabel = ''; }
-
-      const chords = groups[gIdx] || [];   // [{chord, wordIdx, offset}]
-      gIdx++;
-
-      // Column of the start of each word in the clean lyric
-      const wordStarts = [];
-      const re = /\S+/g; let wm;
-      while ((wm = re.exec(lyric)) !== null) wordStarts.push({ start: wm.index, len: wm[0].length });
-
-      let chordLine = '';
-      chords.forEach(mk => {
-        // Base column = start of the mapped word; add the in-word offset (clamped)
-        let col;
-        if (mk.wordIdx < wordStarts.length) {
-          const w = wordStarts[mk.wordIdx];
-          col = w.start + Math.min(mk.offset, w.len);
-        } else {
-          col = chordLine.length + 1; // extra chords beyond the words → append
-        }
-        const need = chordLine.length === 0 ? col : Math.max(col, chordLine.length + 1);
-        while (chordLine.length < need) chordLine += ' ';
-        chordLine += mk.chord;
-      });
-      if (chordLine.trim()) out.push(chordLine.replace(/\s+$/, ''));
-      out.push(lyric);
-    }
-  });
-
-  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
-}
-
-// True if a line contains Malayalam (or other non-Latin) script characters
-function hasNonLatinScript(line) {
-  return /[^\u0000-\u024F\s]/.test(line); // anything beyond basic/extended Latin
 }
 
 // Normalise a pasted chart into clean chords-above-lyrics layout.

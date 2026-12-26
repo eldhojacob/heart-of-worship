@@ -688,49 +688,7 @@ body.has-bg::after {
 .chord-chart::-webkit-scrollbar-thumb { background: var(--color-green); border-radius: 6px; }
 .chord-chart { scrollbar-color: var(--color-green) var(--color-paper-dark); scrollbar-width: thin; }
 
-/* Lyrics-only mode: wrap text, no horizontal scroll needed */
-.chord-chart--wrap { width: 100%; display: block; }
-.chart-scroll:has(.chord-chart--wrap) { overflow-x: hidden; }
-.chord-chart--wrap .chart-line {
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-/* Chord / Lyrics view buttons */
-.chart-view-buttons {
-  display: flex;
-  gap: .5rem;
-  margin-top: .25rem;
-  flex-wrap: wrap;
-}
-.chart-view-buttons .btn { flex: 1 1 0; min-width: 130px; }
-.chart-view-buttons .btn.is-active {
-  background: var(--color-green);
-  color: #fff;
-  border-color: var(--color-green);
-}
-
-/* Chords & Lyrics collapsible toggle */
-.chart-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .5rem;
-  width: 100%;
-  padding: .55rem .75rem;
-  margin-top: .25rem;
-  background: var(--color-green-tint);
-  border: 1px solid var(--color-green);
-  border-radius: var(--radius-sm);
-  color: var(--color-green);
-  font-family: var(--font-sans);
-  font-size: .9rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background .15s;
-}
-.chart-toggle:hover { background: #dcebd0; }
-.chart-toggle__chev { transition: transform .2s; }
-.chart-toggle.is-open .chart-toggle__chev { transform: rotate(180deg); }
+/* Chords collapsible panel */
 .chart-collapse { margin-top: .5rem; }
 
 /* Transpose toolbar above the chart */
