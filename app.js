@@ -1960,8 +1960,8 @@ qs('#song-form').addEventListener('submit', async e => {
     details:       qs('#f-details').value.trim()    || null,
     notes:         qs('#f-notes').value.trim()      || null,
     youtube:       qs('#f-youtube').value.trim()    || null,
-    chart:         buildChart(qs('#f-chart').value, qs('#f-lyrics').value) || null,
-    lyrics:        (qs('#f-lyrics').value || '').trim() || null,
+    chart:         buildChart(qs('#f-chart').value, '') || null,
+    lyrics:        null,
   };
 
   const errs = validateDraft(draft);
