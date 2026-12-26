@@ -2257,50 +2257,21 @@ function buildChart(chordsText) {
 }
 
 // Normalise a pasted chart into clean chords-above-lyrics layout.
-// Handles both VerseView forms:
-//   (a) glued inline chords: "SworEga geAsus2he viruthin"
-//   (b) already split into many tiny chord/lyric lines (what the textarea
-//       often produces) — we re-flow these into proper phrase lines.
+// If the text is already in proper chords-above-lyrics format (alternating
+// chord lines and lyric lines), return it as-is. Only apply conversion for
+// VerseView glued inline chords.
 function normaliseChart(text) {
   if (!text || !text.trim()) return text;
 
-  // Case A: glued inline chords with few/no newlines → use the inline converter
+  // If it looks like inline glued chords (very few newlines, chords embedded
+  // in words), run the inline converter.
   if (looksLikeInlineChords(text) && (text.match(/\n/g) || []).length < 4) {
     return convertInlineChords(text);
   }
 
-  // Case B: reflow line-separated fragments back into VerseView's glued inline
-  // form, WITHOUT inserting spaces that weren't there originally.
-  // The old broken format alternates:  <lyric fragment> / <chord> / <lyric> ...
-  // A chord gets glued directly onto the following lyric fragment (no space),
-  // because VerseView split words mid-way (e.g. "sanni" | A | "dhaw" = "sanniAdhaw").
-  const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
-  let stream = '';
-  let pendingChord = '';
-  lines.forEach(raw => {
-    const line = raw.replace(/\s+$/,''); // keep leading spaces, drop trailing
-    const trimmed = line.trim();
-    if (trimmed === '') { stream += '    '; pendingChord = ''; return; } // phrase break
-    if (/^\(?\d\)?$/.test(trimmed)) { stream += ' ' + trimmed.replace(/[()]/g,'') + ' '; return; }
-    if (isChordLine(trimmed)) {
-      // hold the chord; glue it onto the very next lyric fragment
-      pendingChord = trimmed.replace(/\s+/g, '');
-      return;
-    }
-    // lyric fragment
-    if (pendingChord) {
-      stream += pendingChord + trimmed;   // glue chord + lyric with NO space
-      pendingChord = '';
-    } else {
-      // a lyric fragment with no preceding chord: it continues the previous word
-      // only if the previous char isn't a space; otherwise it's a new word.
-      stream += (stream === '' || stream.endsWith(' ') ? '' : ' ') + trimmed;
-    }
-  });
-  if (pendingChord) stream += pendingChord;
-
-  if (looksLikeInlineChords(stream)) return convertInlineChords(stream);
-  return text;
+  // Otherwise the text is already in a readable chord-above-lyrics format —
+  // return it exactly as pasted, preserving all spacing and line breaks.
+  return text.replace(/\r\n?/g, '\n');
 }
 
 // Smart parser for pasted song content (VerseView-style or generic chord sheet).
