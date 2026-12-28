@@ -22,7 +22,7 @@
   <!-- pdf.js (legacy UMD build so it is available as window.pdfjsLib) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
-  <link rel="stylesheet" href="styles.css?v=81" />
+  <link rel="stylesheet" href="styles.css?v=84" />
 </head>
 <body>
 
@@ -70,6 +70,7 @@
   <div class="toolbar">
     <div id="action-row" class="action-row">
       <button id="btn-sunday-open" class="btn btn--primary action-btn">✝ Sunday Worship</button>
+      <button id="btn-special-open" class="btn btn--outline action-btn">⛪ Special Meetings</button>
       <button id="btn-show-songs" class="btn btn--outline action-btn" aria-expanded="false">📋 Show all songs</button>
       <button id="btn-add-song" class="btn btn--outline action-btn" hidden>+ Add Song</button>
       <button id="btn-import-song" class="btn btn--outline action-btn" hidden>⬆ Import</button>
@@ -127,6 +128,52 @@
     </div>
   </div>
 
+  <!-- Special Meetings Worship (inline panel; mirrors the Sunday panel) -->
+  <div id="special-panel" class="sunday-panel" hidden>
+    <div class="roster-panel__header">
+      <h2 id="special-panel-title" class="roster-panel__title">⛪ Special Meetings Worship</h2>
+      <button type="button" id="btn-special-close" class="btn btn--outline btn--sm">✕ Close</button>
+    </div>
+    <p id="special-date" class="sunday-date"></p>
+
+    <div class="sunday-panel__body">
+      <div class="sunday-panel__col sunday-panel__col--songs">
+        <div class="sunday-group" id="special-group-malayalam">
+          <h3 class="sunday-subtitle">🕊 Malayalam</h3>
+          <div id="special-list-malayalam" class="song-list song-list--embedded"></div>
+        </div>
+
+        <div class="sunday-group" id="special-group-english">
+          <h3 class="sunday-subtitle">🕊 English</h3>
+          <div id="special-list-english" class="song-list song-list--embedded"></div>
+        </div>
+
+        <div class="sunday-group" id="special-group-offering">
+          <h3 class="sunday-subtitle">🎁 Offering Song</h3>
+          <div id="special-list-offering" class="song-list song-list--embedded"></div>
+        </div>
+      </div>
+
+      <div class="sunday-panel__col sunday-panel__col--roster" id="special-roster-summary-col">
+        <div id="special-roster-summary" class="sunday-roster-summary"></div>
+      </div>
+    </div>
+
+    <div class="roster-panel__footer-actions">
+      <button type="button" id="btn-special-prev-open" class="btn btn--outline">⏮ Previous Special Meetings</button>
+      <button type="button" id="btn-special-move" class="btn btn--primary" hidden>📥 Archive this meeting</button>
+    </div>
+  </div>
+
+  <!-- Previous Special Meetings (inline panel) -->
+  <div id="special-prev-panel" class="sunday-panel" hidden>
+    <div class="roster-panel__header">
+      <h2 class="roster-panel__title">⏮ Previous Special Meetings</h2>
+      <button type="button" id="btn-special-prev-back" class="btn btn--outline btn--sm">↩ Back</button>
+    </div>
+    <div id="special-prev-list" class="prev-sunday-list"></div>
+  </div>
+
   <!-- Song list -->
   <main id="song-list" class="song-list" aria-live="polite" aria-label="Song list" hidden></main>
 
@@ -138,6 +185,7 @@
     <div class="toolbar">
       <div id="roster-action-row" class="action-row">
         <button type="button" id="btn-roster-sunday" class="btn btn--primary action-btn">🗓 Sunday Worship Roster</button>
+        <button type="button" id="btn-roster-special" class="btn btn--outline action-btn">⛪ Special Meeting Roster</button>
         <button type="button" id="btn-roster-prepare" class="btn btn--outline action-btn" hidden>✍ Prepare Roster</button>
         <button type="button" id="btn-roster-roles" class="btn btn--outline action-btn" hidden>✎ Add/Edit Roles</button>
         <button type="button" id="btn-roster-users" class="btn btn--outline action-btn" hidden>👤 Add/Edit Users</button>
@@ -158,6 +206,28 @@
       </div>
     </div>
 
+    <!-- Upcoming Special Meeting worship roster -->
+    <div id="roster-special-panel" class="roster-panel" hidden>
+      <div class="roster-panel__header">
+        <h2 class="roster-panel__title">⛪ Special Meeting Worship Roster</h2>
+      </div>
+      <p id="roster-special-date" class="sunday-date"></p>
+      <div id="roster-special-list" class="roster-list"></div>
+      <div class="roster-panel__footer-actions">
+        <button type="button" id="btn-roster-special-prev-open" class="btn btn--outline">⏮ Previous Special Rosters</button>
+        <button type="button" id="btn-roster-special-move" class="btn btn--primary" hidden>📥 Archive this roster</button>
+      </div>
+    </div>
+
+    <!-- Previous Special Meeting rosters -->
+    <div id="roster-special-prev-panel" class="roster-panel" hidden>
+      <div class="roster-panel__header">
+        <h2 class="roster-panel__title">⏮ Previous Special Meeting Rosters</h2>
+        <button type="button" id="btn-roster-special-prev-back" class="btn btn--outline">↩ Back to special meeting roster</button>
+      </div>
+      <div id="roster-special-prev-list" class="roster-prev-list"></div>
+    </div>
+
     <!-- Prepare roster (assignment editor) -->
     <div id="roster-prepare-panel" class="roster-panel" hidden>
       <div class="roster-panel__header">
@@ -168,6 +238,11 @@
         </div>
       </div>
       <p id="roster-prepare-date" class="sunday-date"></p>
+      <div id="roster-special-date-field" class="roster-special-date-row" hidden>
+        <span class="field__label">Special Meeting Date:</span>
+        <input id="roster-special-date-input" class="field__input" type="date" aria-label="Special meeting date" />
+        <button type="button" id="btn-roster-special-date-set" class="btn btn--sm btn--outline">Set Date</button>
+      </div>
       <div id="roster-prepare-list" class="roster-grid"></div>
     </div>
 
@@ -519,6 +594,6 @@ A thousand generations...</pre>
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=81"></script>
+  <script type="module" src="app.js?v=84"></script>
 </body>
 </html>

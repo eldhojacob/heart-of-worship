@@ -190,11 +190,19 @@ let sundayWeek   = '';    // ISO date (yyyy-mm-dd) of the upcoming Sunday this l
 let sundayHistory = [];   // [{ date: 'yyyy-mm-dd', songIds: [...] }]
 let offeringSongId = null; // id of the single Offering Song for the upcoming Sunday
 
+// Special Meetings Worship state (config/specialMeeting + config/specialMeetingHistory)
+let specialIds            = [];    // song IDs on the Special Meetings Worship list
+let specialOfferingSongId = null; // id of the single Offering Song for the special meeting
+let specialMeetingDate    = '';    // manually-set meeting date (yyyy-mm-dd) — no auto-calculation
+let specialHistory        = [];    // [{ date: 'yyyy-mm-dd', songIds: [...], offeringSongId }]
+
 // Worship Roster state (Firestore collection 'roster')
 let rosterRoles     = [];   // [{ id, name }] from roster/roles
 let rosterUsers     = [];   // [{ id, name }] from roster/users (roster personnel, NOT login users)
 let rosterSunday    = { weekDate: '', assignments: [] }; // from roster/sunday
 let rosterHistory   = [];   // [{ date, assignments }] from roster/sundayHistory
+let rosterSpecial       = { meetingDate: '', assignments: [] }; // from roster/specialMeeting
+let rosterSpecialHistory = [];   // [{ date, assignments }] from roster/specialMeetingHistory
 let rosterArchiveInFlight = false;
 let activeSection   = 'songs'; // 'songs' | 'roster'
 
@@ -314,10 +322,10 @@ function setSongsVisible(visible) {
     btn.setAttribute('aria-expanded', String(visible));
     btn.textContent = visible ? '📋 Hide songs' : '📋 Show all songs';
   }
-  // The all-songs list and the Sunday Worship view are mutually exclusive:
-  // revealing the list closes the Sunday panels; hiding the list leaves the
-  // Sunday panels closed until the user reopens them via the Sunday button.
-  if (visible) hideSundayPanels();
+  // The all-songs list, the Sunday Worship view and the Special Meetings view
+  // are mutually exclusive: revealing the list closes both inline panels;
+  // hiding the list leaves the panels closed until the user reopens them.
+  if (visible) { hideSundayPanels(); hideSpecialPanels(); }
   applyFilters();
 }
 
@@ -392,6 +400,12 @@ function fullSongCardHtml(song, opts = {}) {
         ${offeringSongId === song.id ? '✓ Offering' : '🎁 Offering'}
       </button>`
     : '';
+  // ✦ Special Meeting — same public visibility as the ★ Add to Sunday button
+  const specialBtn = (sundayMode === 'toggle' && !opts.sundayCompact)
+    ? `<button class="btn btn--sm btn--special${specialIds.includes(song.id) ? ' is-on' : ''}" data-action="special" aria-label="Toggle Special Meeting for ${song.title}">
+        ${specialIds.includes(song.id) ? '✓ In Special' : '✦ Special'}
+      </button>`
+    : '';
   if (sundayMode === 'toggle' && !opts.sundayCompact) {
     sundayBtn = `<div class="song-card__sunday">
       <button class="btn btn--sm btn--sunday${sundayIds.includes(song.id) ? ' is-on' : ''}" data-action="sunday" aria-label="Toggle Sunday for ${song.title}">
@@ -399,6 +413,7 @@ function fullSongCardHtml(song, opts = {}) {
       </button>
       ${pastBtn}
       ${offeringBtn}
+      ${specialBtn}
     </div>`;
   } else if (sundayMode === 'remove') {
     // ✕ remove is admin/editor only — public visitors get no remove button
@@ -444,6 +459,9 @@ function wireCardEvents(container) {
     qs('[data-action="offering"]',        card)?.addEventListener('click', e => { e.stopPropagation(); toggleOffering(card.dataset.id); });
     qs('[data-action="offering-remove"]', card)?.addEventListener('click', e => { e.stopPropagation(); toggleOffering(card.dataset.id); });
     qs('[data-action="past-sunday"]',   card)?.addEventListener('click', e => { e.stopPropagation(); togglePastSundayPicker(card); });
+    qs('[data-action="special"]',        card)?.addEventListener('click', e => { e.stopPropagation(); toggleSpecial(card.dataset.id); });
+    qs('[data-action="special-remove"]',  card)?.addEventListener('click', e => { e.stopPropagation(); toggleSpecial(card.dataset.id); });
+    qs('[data-action="special-offering-remove"]', card)?.addEventListener('click', e => { e.stopPropagation(); toggleSpecial(card.dataset.id); });
     // Transpose dropdown
     const sel = qs('.transpose-select', card);
     if (sel) {
@@ -501,6 +519,24 @@ db.collection('config').doc('sunday').onSnapshot(
 db.collection('config').doc('sundayHistory').onSnapshot(
   snap => { sundayHistory = (snap.exists && Array.isArray(snap.data().archives)) ? snap.data().archives : []; },
   err  => console.error('sunday history listener error:', err)
+);
+
+// config/specialMeeting → { songIds: [...], offeringSongId, meetingDate: 'yyyy-mm-dd' | null }
+db.collection('config').doc('specialMeeting').onSnapshot(
+  snap => {
+    const data = snap.exists ? snap.data() : {};
+    specialIds            = Array.isArray(data.songIds) ? data.songIds : [];
+    specialOfferingSongId = isNonEmpty(data.offeringSongId) ? data.offeringSongId : null;
+    specialMeetingDate    = isNonEmpty(data.meetingDate) ? data.meetingDate : '';
+    renderSpecial();
+    applyFilters();
+  },
+  err => console.error('special meeting listener error:', err)
+);
+
+db.collection('config').doc('specialMeetingHistory').onSnapshot(
+  snap => { specialHistory = (snap.exists && Array.isArray(snap.data().archives)) ? snap.data().archives : []; },
+  err  => console.error('special meeting history listener error:', err)
 );
 
 // If the stored week date is before this week's upcoming Sunday, archive it
@@ -734,6 +770,7 @@ function renderSunday() {
 // opening a Sunday panel hides the song list (default landing state), and
 // revealing the song list closes the Sunday panels.
 function showSundayPanel() {
+  hideSpecialPanels();
   qs('#prev-sunday-panel').hidden = true;
   qs('#sunday-panel').hidden = false;
   const btn = qs('#btn-sunday-open');
@@ -941,6 +978,182 @@ qs('#btn-sunday-move-to').addEventListener('click', () => {
   });
 });
 
+// ── Special Meetings Worship ────────────────────────────────────────────────
+// config/specialMeeting → { songIds, offeringSongId, meetingDate } (live-synced)
+// config/specialMeetingHistory → { archives: [{ date, songIds, offeringSongId }] }
+// Unlike Sunday Worship the meeting date is set manually (Prepare Roster); it
+// is never recalculated from the calendar.
+
+// Toggle this song on the Special Meetings list. Public visitors can toggle
+// it, exactly like the ★ Add to Sunday button; the same cooldown rules apply.
+async function toggleSpecial(id) {
+  const removingSong    = specialIds.includes(id);
+  const removingOffering = specialOfferingSongId === id;
+
+  if (!removingSong && !removingOffering) {
+    const block = cooldownBlockFor(id);
+    if (block) { cooldownToast(block); return; }
+  }
+
+  try {
+    await ensureAnonAuthForSunday();
+    if (removingSong) {
+      await db.collection('config').doc('specialMeeting').set({ songIds: specialIds.filter(x => x !== id) }, { merge: true });
+      showToast('Removed from Special Meetings.');
+    } else if (removingOffering) {
+      await db.collection('config').doc('specialMeeting').set({ offeringSongId: null }, { merge: true });
+      showToast('Special offering song removed.');
+    } else {
+      await db.collection('config').doc('specialMeeting').set({ songIds: [...specialIds, id], meetingDate: specialMeetingDate || null }, { merge: true });
+      showToast('Added to Special Meetings.');
+    }
+  } catch (ex) {
+    console.error(ex);
+    showToast('Could not update the Special Meetings list: ' + (ex.message || ex));
+  }
+}
+
+function renderSpecial() {
+  const mlWrap  = qs('#special-list-malayalam');
+  const enWrap  = qs('#special-list-english');
+  const offWrap = qs('#special-list-offering');
+  if (!mlWrap || !enWrap) return;
+
+  // Show the manually-set meeting date (or the "no date" hint)
+  const dateEl = qs('#special-date');
+  if (dateEl) {
+    dateEl.textContent = specialMeetingDate ? '📅 ' + formatDMY(specialMeetingDate) : '📅 No date set';
+  }
+
+  const songs = specialIds.map(id => allSongs.find(s => s.id === id)).filter(Boolean);
+  const offeringSong = specialOfferingSongId ? allSongs.find(s => s.id === specialOfferingSongId) : null;
+
+  const moveBtn = qs('#btn-special-move');
+  if (moveBtn) moveBtn.hidden = !isAdmin() || (!songs.length && !offeringSong);
+
+  const isMalayalam = s => (s.language || '').trim().toLowerCase() === 'malayalam';
+  const ml = songs.filter(isMalayalam);
+  const en = songs.filter(s => !isMalayalam(s));
+
+  mlWrap.innerHTML = ml.length
+    ? ml.map(s => sundayCardHtml(s, { removeAction: 'special-remove' })).join('')
+    : '<p class="sunday-empty">No Malayalam songs added yet.</p>';
+  enWrap.innerHTML = en.length
+    ? en.map(s => sundayCardHtml(s, { removeAction: 'special-remove' })).join('')
+    : '<p class="sunday-empty">No English songs added yet.</p>';
+  if (offWrap) {
+    offWrap.innerHTML = offeringSong
+      ? sundayCardHtml(offeringSong, { removeAction: 'special-offering-remove' })
+      : '<p class="sunday-empty">No offering song added yet.</p>';
+  }
+
+  wireCardEvents(mlWrap);
+  wireCardEvents(enWrap);
+  if (offWrap) wireCardEvents(offWrap);
+
+  // Compact read-only roster summary for the special meeting
+  const rosterSummary = qs('#special-roster-summary');
+  if (rosterSummary) {
+    rosterSummary.innerHTML = `<div class="sunday-roster-summary__heading">⛪ Special Meeting Roster</div>` +
+      (rosterRoles.length || rosterSpecial.assignments.length
+        ? (rosterSummaryCompactHtml(rosterEntriesFromRoles(rosterRoles, rosterSpecial.assignments)) ||
+           '<span class="sunday-roster-summary__person--none">No roster assignments yet.</span>')
+        : '<span class="sunday-roster-summary__person--none">No roster roles defined yet.</span>');
+  }
+}
+
+// Show / hide the inline Special Meetings panels (no modal). The Special
+// Meetings view is mutually exclusive with both the Sunday Worship view and
+// the all-songs list.
+function showSpecialPanel() {
+  hideSundayPanels();
+  qs('#special-prev-panel').hidden = true;
+  qs('#special-panel').hidden = false;
+  const btn = qs('#btn-special-open');
+  btn.classList.add('is-active');
+  btn.textContent = '⛪ Special Meetings ✕';
+  setSongsVisible(false);
+  renderSpecial();
+}
+function hideSpecialPanels() {
+  qs('#special-panel').hidden = true;
+  qs('#special-prev-panel').hidden = true;
+  const btn = qs('#btn-special-open');
+  btn.classList.remove('is-active');
+  btn.textContent = '⛪ Special Meetings';
+}
+function showPrevSpecialPanel() {
+  qs('#special-panel').hidden = true;
+  qs('#special-prev-panel').hidden = false;
+  setSongsVisible(false);
+  renderPrevSpecial();
+}
+
+// Toggle button: click shows the panel, clicking again hides it
+qs('#btn-special-open').addEventListener('click', () => {
+  qs('#special-panel').hidden ? showSpecialPanel() : hideSpecialPanels();
+});
+qs('#btn-special-close').addEventListener('click', hideSpecialPanels);
+
+// Previous Special Meetings
+qs('#btn-special-prev-open').addEventListener('click', showPrevSpecialPanel);
+qs('#btn-special-prev-back').addEventListener('click', showSpecialPanel);
+
+function renderPrevSpecial() {
+  const wrap = qs('#special-prev-list');
+  if (!wrap) return;
+  if (!specialHistory.length) {
+    wrap.innerHTML = '<p class="sunday-empty">No previous special meeting lists yet.</p>';
+    return;
+  }
+  const isMalayalam = s => (s.language || '').trim().toLowerCase() === 'malayalam';
+  wrap.innerHTML = specialHistory
+    .slice()
+    .sort((a, b) => (a.date < b.date ? 1 : -1))   // newest first
+    .map(meeting => {
+      const ids = [...new Set([...(meeting.songIds || []), ...(meeting.offeringSongId ? [meeting.offeringSongId] : [])])];
+      const songs = ids.map(id => allSongs.find(s => s.id === id)).filter(Boolean);
+      const ml = songs.filter(isMalayalam);
+      const en = songs.filter(s => !isMalayalam(s));
+      const offeringSong = meeting.offeringSongId ? allSongs.find(s => s.id === meeting.offeringSongId) : null;
+      const groupHtml = (label, list) => list.length
+        ? `<div class="prev-week__group"><h4>🕊 ${label}</h4>${list.map(s =>
+            `<div class="prev-week__song">${renderKeyBadge(s.key)} <span>${s.title}</span></div>`).join('')}</div>`
+        : '';
+      const offeringHtml = offeringSong
+        ? `<div class="prev-week__group"><h4>🎁 Offering Song</h4><div class="prev-week__song">${renderKeyBadge(offeringSong.key)} <span>${offeringSong.title}</span></div></div>`
+        : '';
+      return `<div class="prev-week">
+        <div class="prev-week__date"><span>📅 ${formatDMY(meeting.date)}</span></div>
+        ${songs.length ? (groupHtml('Malayalam', ml) + groupHtml('English', en)) : '<p class="sunday-empty">No songs recorded.</p>'}
+        ${offeringHtml}
+      </div>`;
+    }).join('');
+}
+
+// Archive the current Special Meeting into history, then clear it (admin only)
+qs('#btn-special-move').addEventListener('click', async () => {
+  if (!isAdmin()) { showToast('Only admins can do this.'); return; }
+  const ids = [...new Set([...specialIds, ...(specialOfferingSongId ? [specialOfferingSongId] : [])])];
+  if (!ids.length) { showToast('No songs to archive.'); return; }
+  if (!(await showConfirm('Move all songs from this Special Meeting into Previous Special Meetings?', 'Archive', false))) return;
+  try {
+    await ensureAnonAuthForSunday();
+    const date = specialMeetingDate || toISODate(new Date());
+    const archives = [{ date, songIds: [...new Set([...specialIds, ...(specialOfferingSongId ? [specialOfferingSongId] : [])])], offeringSongId: specialOfferingSongId },
+      ...specialHistory.filter(a => a.date !== date)]
+      .sort((a, b) => (a.date < b.date ? 1 : -1))
+      .slice(0, 52);
+    await db.collection('config').doc('specialMeetingHistory').set({ archives }, { merge: true });
+    await db.collection('config').doc('specialMeeting').set({ songIds: [], offeringSongId: null, meetingDate: null }, { merge: true });
+    showToast('Special Meeting archived. Upcoming special list is now empty.');
+    showPrevSpecialPanel();
+  } catch (ex) {
+    console.error(ex);
+    showToast('Could not archive: ' + (ex.message || ex));
+  }
+});
+
 // ── Worship Roster (Firestore) ──────────────────────────────────────────────
 // roster/roles       → { roles: [ { id, name } ] }
 // roster/users       → { users: [ { id, name } ] }   (roster personnel, NOT login users)
@@ -968,13 +1181,13 @@ db.collection('roster').doc('roles').onSnapshot(
         .catch(e => console.error('roster roles seed error:', e))
         .finally(() => { rosterRolesSeedInFlight = false; });
     }
-    renderRosterRoles(); renderRosterPrepare(); renderRosterSunday();
+    renderRosterRoles(); renderRosterPrepare(); renderRosterSunday(); renderRosterSpecial(); renderSpecial();
   },
   err  => console.error('roster roles listener error:', err)
 );
 
 db.collection('roster').doc('users').onSnapshot(
-  snap => { rosterUsers = (snap.exists && Array.isArray(snap.data().users)) ? snap.data().users : []; renderRosterUsers(); renderRosterPrepare(); renderRosterSunday(); },
+  snap => { rosterUsers = (snap.exists && Array.isArray(snap.data().users)) ? snap.data().users : []; renderRosterUsers(); renderRosterPrepare(); renderRosterSunday(); renderRosterSpecial(); renderSpecial(); },
   err  => console.error('roster users listener error:', err)
 );
 
@@ -996,6 +1209,25 @@ db.collection('roster').doc('sunday').onSnapshot(
 db.collection('roster').doc('sundayHistory').onSnapshot(
   snap => { rosterHistory = (snap.exists && Array.isArray(snap.data().archives)) ? snap.data().archives : []; },
   err  => console.error('roster history listener error:', err)
+);
+
+db.collection('roster').doc('specialMeeting').onSnapshot(
+  snap => {
+    const d = snap.exists ? snap.data() : {};
+    rosterSpecial = {
+      meetingDate:  isNonEmpty(d.meetingDate) ? d.meetingDate : '',
+      assignments:  Array.isArray(d.assignments) ? d.assignments : [],
+    };
+    renderRosterSpecial();
+    renderRosterPrepare();
+    renderSpecial();
+  },
+  err => console.error('roster special meeting listener error:', err)
+);
+
+db.collection('roster').doc('specialMeetingHistory').onSnapshot(
+  snap => { rosterSpecialHistory = (snap.exists && Array.isArray(snap.data().archives)) ? snap.data().archives : []; },
+  err  => console.error('roster special history listener error:', err)
 );
 
 // If the stored roster week date is before this week's upcoming Sunday,
@@ -1031,6 +1263,8 @@ async function maybeArchivePastRoster() {
 function showRosterPanel(which) {
   const panels = {
     sunday: '#roster-sunday-panel',
+    special:'#roster-special-panel',
+    specialPrev: '#roster-special-prev-panel',
     prepare:'#roster-prepare-panel',
     prev:   '#roster-prev-panel',
     roles:  '#roster-roles-panel',
@@ -1041,14 +1275,19 @@ function showRosterPanel(which) {
     if (el) el.hidden = key !== which;
   });
   if (which === 'prev') renderRosterPrev();
+  else if (which === 'specialPrev') renderRosterSpecialPrev();
   else if (which === 'roles') renderRosterRoles();
   else if (which === 'users') renderRosterUsers();
   else if (which === 'prepare') renderRosterPrepare();
+  else if (which === 'special') renderRosterSpecial();
   else renderRosterSunday();
 }
 
 // Roster toolbar + panel back buttons
 qs('#btn-roster-sunday').addEventListener('click', () => showRosterPanel('sunday'));
+qs('#btn-roster-special').addEventListener('click', () => showRosterPanel('special'));
+qs('#btn-roster-special-prev-open').addEventListener('click', () => showRosterPanel('specialPrev'));
+qs('#btn-roster-special-prev-back').addEventListener('click', () => showRosterPanel('special'));
 qs('#btn-roster-prepare').addEventListener('click', () => showRosterPanel('prepare'));
 qs('#btn-roster-roles').addEventListener('click', () => showRosterPanel('roles'));
 qs('#btn-roster-users').addEventListener('click', () => showRosterPanel('users'));
@@ -1171,6 +1410,21 @@ function renderRosterSunday() {
   wrap.innerHTML = rosterCardHtml(formatDMY(iso), rosterEntriesFromRoles(rosterRoles, rosterSunday.assignments));
 }
 
+// ── Render: upcoming Special Meeting roster ─────────────────────────────────
+function renderRosterSpecial() {
+  const dateEl = qs('#roster-special-date');
+  const wrap   = qs('#roster-special-list');
+  if (!dateEl || !wrap) return;
+
+  const iso = rosterSpecial.meetingDate || specialMeetingDate || '';
+  dateEl.textContent = iso ? '📅 ' + formatDMY(iso) : '📅 No date set';
+
+  const moveBtn = qs('#btn-roster-special-move');
+  if (moveBtn) moveBtn.hidden = !isAdmin() || rosterSpecial.assignments.length === 0;
+
+  wrap.innerHTML = rosterCardHtml(iso ? formatDMY(iso) : 'No date set', rosterEntriesFromRoles(rosterRoles, rosterSpecial.assignments));
+}
+
 // ── Render: prepare roster (assignment editor) ──────────────────────────────
 function renderRosterPrepare() {
   const dateEl = qs('#roster-prepare-date');
@@ -1180,6 +1434,10 @@ function renderRosterPrepare() {
   // Show the upcoming Sunday's date
   const iso = rosterSunday.weekDate || toISODate(upcomingSundayDate());
   dateEl.textContent = '📅 ' + formatDMY(iso);
+
+  // Special Meeting date field (set manually; feeds both special panels)
+  const specialDateInput = qs('#roster-special-date-input');
+  if (specialDateInput) specialDateInput.value = rosterSpecial.meetingDate || specialMeetingDate || '';
 
   if (!rosterRoles.length) {
     wrap.innerHTML = '<p class="sunday-empty">No roles yet. Add roles under Add/Edit Roles.</p>';
@@ -1224,6 +1482,61 @@ function renderRosterPrev() {
     btn.addEventListener('click', () => removePrevRosterArchive(btn.dataset.removePrevRoster));
   });
 }
+
+// ── Render: previous Special Meeting rosters ─────────────────────────────────
+function renderRosterSpecialPrev() {
+  const wrap = qs('#roster-special-prev-list');
+  if (!wrap) return;
+  if (!rosterSpecialHistory.length) {
+    wrap.innerHTML = '<p class="sunday-empty">No previous special meeting rosters yet.</p>';
+    return;
+  }
+  wrap.innerHTML = rosterSpecialHistory
+    .slice()
+    .sort((a, b) => (a.date < b.date ? 1 : -1))   // newest first
+    .map(week => rosterCardHtml(
+      formatDMY(week.date),
+      rosterEntriesFromAssignments(Array.isArray(week.assignments) ? week.assignments : [])
+    )).join('');
+}
+
+// Prepare Roster → set the Special Meeting date (admin/editor only). The date
+// is written to BOTH config/specialMeeting and roster/specialMeeting so the
+// Special Meetings Worship panel and the Special Meeting Roster stay in sync.
+qs('#btn-roster-special-date-set').addEventListener('click', async () => {
+  if (!canManageRoster()) { showToast('You do not have permission to set the special meeting date.'); return; }
+  const iso = qs('#roster-special-date-input').value;
+  if (!iso) { showToast('Pick a date first.'); return; }
+  try {
+    await ensureAnonAuthForSunday();
+    await db.collection('config').doc('specialMeeting').set({ meetingDate: iso }, { merge: true });
+    await db.collection('roster').doc('specialMeeting').set({ meetingDate: iso, assignments: rosterSpecial.assignments }, { merge: true });
+    showToast('Special meeting date set.');
+  } catch (ex) {
+    console.error(ex);
+    showToast('Could not set the special meeting date: ' + (ex.message || ex));
+  }
+});
+
+// Archive the current Special Meeting roster into Previous Special Rosters
+// (admin only), then clear the upcoming special roster.
+qs('#btn-roster-special-move').addEventListener('click', async () => {
+  if (!isAdmin()) { showToast('Only admins can do this.'); return; }
+  if (!rosterSpecial.assignments.length) { showToast('No assignments to archive.'); return; }
+  if (!(await showConfirm('Move the special meeting roster into Previous Special Rosters?', 'Archive', false))) return;
+  try {
+    await ensureAnonAuthForSunday();
+    const date = rosterSpecial.meetingDate || specialMeetingDate || toISODate(new Date());
+    const archives = mergeRosterArchive(rosterSpecialHistory, date, rosterSpecial.assignments);
+    await db.collection('roster').doc('specialMeetingHistory').set({ archives }, { merge: true });
+    await db.collection('roster').doc('specialMeeting').set({ assignments: [], meetingDate: null }, { merge: true });
+    showToast('Special meeting roster archived.');
+    showRosterPanel('specialPrev');
+  } catch (ex) {
+    console.error(ex);
+    showToast('Could not archive: ' + (ex.message || ex));
+  }
+});
 
 // Remove one archived roster week from roster/sundayHistory (admin only)
 async function removePrevRosterArchive(date) {
@@ -1522,7 +1835,7 @@ qs('#btn-roster-move-to').addEventListener('click', () => {
 // ── Firestore subscription ─────────────────────────────────────────────────
 qs('#song-list').innerHTML = '<div class="spinner"></div>';
 db.collection('songs').orderBy('title').onSnapshot(
-  snap => { allSongs = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderChips(); applyFilters(); renderSunday(); },
+  snap => { allSongs = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderChips(); applyFilters(); renderSunday(); renderSpecial(); },
   err  => { console.error(err); qs('#song-list').innerHTML = '<p class="empty-state">Could not load songs. Check your connection.<br/><button class="btn btn--outline" onclick="location.reload()">Retry</button></p>'; }
 );
 
@@ -1586,17 +1899,21 @@ function applyPermissionUI() {
   qs('#btn-roster-copy-sunday').hidden = !rosterAllowed;
   qs('#btn-roster-roles').hidden = !rosterAllowed;
   qs('#btn-roster-users').hidden = !rosterAllowed;
+  qs('#roster-special-date-field').hidden = !rosterAllowed;
 
   // Re-render song list so edit/delete buttons reflect permissions
   applyFilters();
   if (typeof renderSunday === 'function') renderSunday();
   renderRosterSunday();
+  renderRosterSpecial();
   renderRosterPrepare();
   renderRosterRoles();
   renderRosterUsers();
   // Previous-lists render admin-only 🗑 Remove buttons, so refresh them too
   renderPrevSundays();
+  renderPrevSpecial();
   renderRosterPrev();
+  renderRosterSpecialPrev();
 }
 
 // Restore a session if present

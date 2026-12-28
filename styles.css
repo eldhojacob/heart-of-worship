@@ -326,6 +326,8 @@ body.has-bg::after {
 .sunday-panel__col--roster .sunday-roster-summary { margin: 0; flex: 1; }
 /* Active state for the ✝ Sunday Worship toggle button */
 .btn--primary.is-active { background: var(--color-green-light); border-color: var(--color-green-light); }
+/* Active state for the ⛪ Special Meetings outline toolbar button (fills green) */
+.btn--outline.is-active { background: var(--color-green); color: #fff; border-color: var(--color-green); }
 /* Previous Sundays list */
 .prev-sunday-list, .roster-prev-list { display: flex; flex-direction: column; gap: 1rem; }
 .prev-week {
@@ -350,7 +352,7 @@ body.has-bg::after {
 .btn--sunday:hover { background: var(--color-amber-tint); }
 .btn--sunday.is-on { background: var(--color-amber); color: #fff; border-color: #a07800; }
 /* The Sunday add button is visible to everyone, so show it always */
-.song-card__sunday { display: flex; flex-shrink: 0; gap: .3rem; flex-wrap: nowrap; justify-content: flex-end; }
+.song-card__sunday { display: flex; flex-shrink: 0; gap: .3rem; flex-wrap: wrap; justify-content: flex-end; }
 
 /* "+ Past Sunday" button (admin/editor only) — compact, secondary to the ★ button */
 .btn--past-sunday { font-size: .7rem; padding: .15rem .4rem; min-height: 26px; }
@@ -358,6 +360,10 @@ body.has-bg::after {
 .btn--offering { background: transparent; color: #6b21a8; border-color: #6b21a8; font-size: .7rem; padding: .15rem .45rem; min-height: 26px; }
 .btn--offering:hover { background: #f1e6f8; }
 .btn--offering.is-on { background: #6b21a8; color: #fff; border-color: #6b21a8; }
+/* ✦ Special Meeting toggle button (everyone) — indigo to stand apart from the amber ★ and purple 🎁 buttons */
+.btn--special { background: transparent; color: #4338ca; border-color: #4338ca; font-size: .7rem; padding: .15rem .45rem; min-height: 26px; }
+.btn--special:hover { background: #e0e7ff; }
+.btn--special.is-on { background: #4338ca; color: #fff; border-color: #4338ca; }
 /* Inline past-Sunday picker shown under the card header */
 .past-sunday-picker {
   flex-basis: 100%;
@@ -483,6 +489,9 @@ body.has-bg::after {
 }
 .roster-assign-card__role { font-weight: 600; color: var(--color-green); min-width: 0; }
 .roster-prepare-select { width: auto; min-width: 150px; max-width: 60%; flex: 0 1 200px; font-size: .9rem; min-height: 34px; padding: .3rem .45rem; }
+/* Prepare Roster: Special Meeting date row (admin/editor only) */
+.roster-special-date-row { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.roster-special-date-row .field__input { width: auto; min-width: 170px; max-width: 200px; font-size: .9rem; min-height: 34px; padding: .3rem .45rem; }
 /* Sunday modal: compact read-only roster summary */
 .sunday-roster-summary {
   border: 1px solid rgba(45, 80, 22, 0.35); background: rgba(255, 255, 255, 0.35);
