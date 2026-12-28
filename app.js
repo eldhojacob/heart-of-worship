@@ -199,9 +199,19 @@ let rosterArchiveInFlight = false;
 let activeSection   = 'songs'; // 'songs' | 'roster'
 
 // ── Date helpers ─────────────────────────────────────────────────────────────
-// Returns the upcoming Sunday (today if today is Sunday) as a Date
+// Returns the upcoming worship date (today if today is Sunday) as a Date.
+// Watch Night Service special case: during the last week of December the
+// upcoming worship is Dec 31 (Watch Night) instead of the next Sunday. Once
+// January starts, the normal Sunday calculation resumes.
 function upcomingSundayDate(from = new Date()) {
   const d = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  if (d.getMonth() === 11) {               // December
+    const dom = d.getDate();
+    if ((dom >= 25 && dom <= 30) || dom === 31) {
+      d.setDate(31);
+      return d;
+    }
+  }
   const day = d.getDay();                 // 0 = Sunday
   const add = day === 0 ? 0 : (7 - day);
   d.setDate(d.getDate() + add);
@@ -270,10 +280,15 @@ function nextWeekDateAfter(archivedISO, storedWeekISO) {
     || toISODate(upcomingSundayDate());
   const dt = fromISODate(base);
   if (!dt) return toISODate(upcomingSundayDate());
-  dt.setDate(dt.getDate() + 7);
+  // Advance strictly past the base date, then take that day's upcoming Sunday
+  // so the roll always lands on a Sunday. A plain +7 would land on Jan 7
+  // (a Thursday) after archiving a Dec 31 Watch Night week; this way it rolls
+  // to the first Sunday of January instead.
+  dt.setDate(dt.getDate() + 1);
+  let rolled = upcomingSundayDate(dt);
   const todayUpcoming = upcomingSundayDate();
-  while (dt < todayUpcoming) dt.setDate(dt.getDate() + 7);
-  return toISODate(dt);
+  if (rolled < todayUpcoming) rolled = todayUpcoming;
+  return toISODate(rolled);
 }
 
 // Permission helpers
@@ -514,6 +529,13 @@ async function maybeArchivePastWeek() {
     return;
   }
   if (sundayWeek >= todayUpcoming) return;   // still current/future — nothing to do
+  // Watch Night precedence: the stored week may already have rolled into a
+  // January Sunday while the upcoming worship is Dec 31. Pull the week back to
+  // Dec 31 (keeping the songs) so the panel shows the Watch Night Service.
+  if (todayUpcoming.slice(5) === '12-31') {
+    try { await ensureAnonAuthForSunday(); await db.collection('config').doc('sunday').set({ weekDate: todayUpcoming }, { merge: true }); } catch (e) { /* non-critical */ }
+    return;
+  }
   if (archiveInFlight) return;
   archiveInFlight = true;
   try {
@@ -1015,6 +1037,12 @@ async function maybeArchivePastRoster() {
     return;
   }
   if (rosterSunday.weekDate >= todayUpcoming) return;   // still current/future — nothing to do
+  // Watch Night precedence: pull a week that already rolled into January back
+  // to Dec 31 (keeping the assignments) so the roster shows the Watch Night.
+  if (todayUpcoming.slice(5) === '12-31') {
+    try { await ensureAnonAuthForSunday(); await db.collection('roster').doc('sunday').set({ weekDate: todayUpcoming }, { merge: true }); } catch (e) { /* non-critical */ }
+    return;
+  }
   if (rosterArchiveInFlight) return;
   rosterArchiveInFlight = true;
   try {
@@ -1169,6 +1197,14 @@ function renderRosterSunday() {
   // The date now lives in the card header line
   const iso = rosterSunday.weekDate || toISODate(upcomingSundayDate());
   dateEl.textContent = '';
+
+  // Watch Night Service title (Dec 31 week)
+  const titleEl = qs('#roster-sunday-panel-title');
+  if (titleEl) {
+    titleEl.textContent = (iso && iso.slice(5) === '12-31')
+      ? '🎆 Watch Night Service Roster'
+      : '🗓 Upcoming Sunday Worship Roster';
+  }
 
   const moveBtn = qs('#btn-roster-move');
   if (moveBtn) moveBtn.hidden = !isAdmin() || rosterSunday.assignments.length === 0;
