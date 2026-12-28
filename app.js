@@ -679,11 +679,16 @@ function renderSunday() {
   const offWrap  = qs('#sunday-list-offering');
   if (!clearBtn || !mlWrap || !enWrap) return;
 
-  // Show the upcoming Sunday's date
+  // Show the upcoming Sunday's date and update title for Watch Night Service
   const dateEl = qs('#sunday-date');
+  const titleEl = qs('#sunday-panel-title');
   if (dateEl) {
     const iso = sundayWeek || toISODate(upcomingSundayDate());
-    dateEl.textContent = '📅 ' + formatDMY(iso);
+    const isWatchNight = iso && iso.slice(5) === '12-31'; // Dec 31
+    dateEl.textContent = '📅 ' + formatDMY(iso) + (isWatchNight ? ' — 🎆 Watch Night Service' : '');
+    if (titleEl) {
+      titleEl.textContent = isWatchNight ? '🎆 Watch Night Service' : '✝ Upcoming Sunday Worship';
+    }
   }
 
   // Resolve IDs → song objects, preserving chosen order
@@ -738,7 +743,9 @@ function showSundayPanel() {
   qs('#sunday-panel').hidden = false;
   const btn = qs('#btn-sunday-open');
   btn.classList.add('is-active');
-  btn.textContent = '✝ Sunday Worship ✕';
+  const iso = sundayWeek || toISODate(upcomingSundayDate());
+  const isWatchNight = iso && iso.slice(5) === '12-31';
+  btn.textContent = isWatchNight ? '🎆 Watch Night ✕' : '✝ Sunday Worship ✕';
   setSongsVisible(false);   // back to the landing state: Sunday view only
   renderSunday();
 }
