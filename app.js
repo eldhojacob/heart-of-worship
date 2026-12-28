@@ -410,7 +410,7 @@ function fullSongCardHtml(song, opts = {}) {
   if (sundayMode === 'toggle' && !opts.sundayCompact) {
     sundayBtn = `<div class="song-card__sunday">
       <button class="btn btn--sm btn--sunday${sundayIds.includes(song.id) ? ' is-on' : ''}" data-action="sunday" aria-label="Toggle Sunday for ${song.title}">
-        ${sundayIds.includes(song.id) ? '✓ On Sunday' : '★ Add to Sunday'}
+        ${sundayIds.includes(song.id) ? '✓ Sunday' : '★ Sunday'}
       </button>
       ${pastBtn}
       ${offeringBtn}
