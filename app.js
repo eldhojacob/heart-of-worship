@@ -372,6 +372,7 @@ function fullSongCardHtml(song, opts = {}) {
               ${SHARP_SCALE.map(k => `<option value="${k}"${k===(song.key||'C').replace(/m$/,'')?' selected':''}>${k}</option>`).join('')}
             </select>
           </label>
+          <span class="transpose-semitones">0</span>
         </div>
         <div class="chart-scroll"><div class="chord-chart" data-chart-for="${song.id}">${renderChordChart(song.chart)}</div></div>
       </div>
@@ -453,10 +454,18 @@ function wireCardEvents(container) {
         if (!song) return;
         const origKey = sel.dataset.origkey || 'C';
         const target  = sel.value;
-        const semis = ((noteToIndex(target) - noteToIndex(origKey)) % 12 + 12) % 12;
+        const rawSemis = ((noteToIndex(target) - noteToIndex(origKey)) % 12 + 12) % 12;
+        // Convert to shortest path: e.g. +9 becomes −3
+        const semis = rawSemis > 6 ? rawSemis - 12 : rawSemis;
         const useFlats = FLAT_KEYS.has(target) || target.includes('b');
         const chartEl = qs(`[data-chart-for="${card.dataset.id}"]`, card);
-        if (chartEl) chartEl.innerHTML = renderChordChart(song.chart, semis, useFlats);
+        if (chartEl) chartEl.innerHTML = renderChordChart(song.chart, rawSemis, useFlats);
+        // Update the ±N indicator
+        const badge = qs('.transpose-semitones', card);
+        if (badge) {
+          badge.textContent = semis === 0 ? '0' : (semis > 0 ? `+${semis}` : `${semis}`);
+          badge.className = 'transpose-semitones' + (semis === 0 ? '' : semis > 0 ? ' is-up' : ' is-down');
+        }
       });
     }
   });
