@@ -1025,6 +1025,9 @@ function renderSpecial() {
   if (dateEl) {
     dateEl.textContent = specialMeetingDate ? '📅 ' + formatDMY(specialMeetingDate) : '📅 No date set';
   }
+  // Heading: the custom text set in Prepare Roster, else the default title
+  const titleEl = qs('#special-panel-title');
+  if (titleEl) titleEl.textContent = rosterSpecial.title ? '⛪ ' + rosterSpecial.title : '⛪ Special Meetings Worship';
 
   const songs = specialIds.map(id => allSongs.find(s => s.id === id)).filter(Boolean);
   const offeringSong = specialOfferingSongId ? allSongs.find(s => s.id === specialOfferingSongId) : null;
