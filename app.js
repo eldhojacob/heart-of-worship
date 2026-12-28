@@ -371,8 +371,8 @@ function fullSongCardHtml(song, opts = {}) {
             <select class="transpose-select" data-song="${song.id}" data-origkey="${(song.key||'C').replace(/m$/,'')}">
               ${SHARP_SCALE.map(k => `<option value="${k}"${k===(song.key||'C').replace(/m$/,'')?' selected':''}>${k}</option>`).join('')}
             </select>
+            <span class="transpose-semitones">0</span>
           </label>
-          <span class="transpose-semitones">0</span>
         </div>
         <div class="chart-scroll"><div class="chord-chart" data-chart-for="${song.id}">${renderChordChart(song.chart)}</div></div>
       </div>
