@@ -201,6 +201,7 @@ let rosterRoles     = [];   // [{ id, name }] from roster/roles
 let rosterUsers     = [];   // [{ id, name }] from roster/users (roster personnel, NOT login users)
 let rosterSunday    = { weekDate: '', assignments: [] }; // from roster/sunday
 let rosterHistory   = [];   // [{ date, assignments }] from roster/sundayHistory
+let rosterDraft = { exists: false, assignments: [] }; // from roster/draft (Prepare Roster draft)
 let rosterSpecial       = { meetingDate: '', assignments: [] }; // from roster/specialMeeting
 let rosterSpecialHistory = [];   // [{ date, assignments }] from roster/specialMeetingHistory
 let rosterArchiveInFlight = false;
@@ -1206,6 +1207,15 @@ db.collection('roster').doc('sunday').onSnapshot(
   err => console.error('roster sunday listener error:', err)
 );
 
+db.collection('roster').doc('draft').onSnapshot(
+  snap => {
+    const d = snap.exists ? snap.data() : {};
+    rosterDraft = { exists: Array.isArray(d.assignments), assignments: Array.isArray(d.assignments) ? d.assignments : [] };
+    renderRosterPrepare();
+  },
+  err => console.error('roster draft listener error:', err)
+);
+
 db.collection('roster').doc('sundayHistory').onSnapshot(
   snap => { rosterHistory = (snap.exists && Array.isArray(snap.data().archives)) ? snap.data().archives : []; },
   err  => console.error('roster history listener error:', err)
@@ -1296,10 +1306,25 @@ qs('#btn-roster-prev-back').addEventListener('click', () => showRosterPanel('sun
 qs('#btn-roster-roles-back').addEventListener('click', () => showRosterPanel('sunday'));
 qs('#btn-roster-users-back').addEventListener('click', () => showRosterPanel('sunday'));
 qs('#btn-roster-prepare-back').addEventListener('click', () => showRosterPanel('sunday'));
-qs('#btn-roster-copy-sunday').addEventListener('click', () => {
+qs('#btn-roster-copy-sunday').addEventListener('click', async () => {
+  if (!canManageRoster()) { showToast('You do not have permission to copy the roster.'); return; }
+  try {
+    await ensureAnonAuthForSunday();
+    await db.collection('roster').doc('sunday').set({ assignments: draftAssignments(), weekDate: rosterSunday.weekDate || toISODate(upcomingSundayDate()) }, { merge: true });
+    showToast('Roster copied to Sunday Worship.');
+  } catch (ex) {
+    console.error(ex);
+    showToast('Could not copy roster: ' + (ex.message || ex));
+    return;
+  }
   switchSection('songs');
   showSundayPanel();
 });
+
+// Prepare Roster edits a draft; falls back to the Sunday roster until a draft exists.
+function draftAssignments() {
+  return rosterDraft.exists ? rosterDraft.assignments : rosterSunday.assignments;
+}
 
 // ── Roster display helpers (grouped card layout) ────────────────────────────
 // Roles starting with "Malayalam" / "English" are worship-team slots listed
@@ -1444,7 +1469,7 @@ function renderRosterPrepare() {
     return;
   }
   wrap.innerHTML = rosterRoles.map(role => {
-    const current = rosterSunday.assignments.find(x => x.roleId === role.id);
+    const current = draftAssignments().find(x => x.roleId === role.id);
     return `<div class="roster-assign-card" data-prepare-row="${role.id}">
       <span class="roster-assign-card__role">${escapeHtml(role.name)}</span>
       <select class="roster-prepare-select field__input" data-prepare-select="${role.id}"${canManageRoster() ? '' : ' disabled'}>
@@ -1510,8 +1535,8 @@ qs('#btn-roster-special-date-set').addEventListener('click', async () => {
   try {
     await ensureAnonAuthForSunday();
     await db.collection('config').doc('specialMeeting').set({ meetingDate: iso }, { merge: true });
-    await db.collection('roster').doc('specialMeeting').set({ meetingDate: iso, assignments: rosterSpecial.assignments }, { merge: true });
-    showToast('Special meeting date set.');
+    await db.collection('roster').doc('specialMeeting').set({ meetingDate: iso, assignments: draftAssignments() }, { merge: true });
+    showToast('Special meeting roster set for ' + formatDMY(iso) + '.');
   } catch (ex) {
     console.error(ex);
     showToast('Could not set the special meeting date: ' + (ex.message || ex));
@@ -1651,13 +1676,13 @@ async function setRosterAssignment(roleId, userId) {
   if (!canManageRoster()) { showToast('You do not have permission to assign roles.'); return; }
   const role = rosterRoles.find(r => r.id === roleId);
   const user = rosterUsers.find(u => u.id === userId);
-  const prev = rosterSunday.assignments;
+  const prev = draftAssignments();
   const next = (userId && user)
     ? [...prev.filter(a => a.roleId !== roleId), { roleId, roleName: role ? role.name : '', userId: user.id, userName: user.name }]
     : prev.filter(a => a.roleId !== roleId);
   try {
     await ensureAnonAuthForSunday();
-    await db.collection('roster').doc('sunday').set({ assignments: next, weekDate: rosterSunday.weekDate || toISODate(upcomingSundayDate()) }, { merge: true });
+    await db.collection('roster').doc('draft').set({ assignments: next }, { merge: true });
     showToast(userId ? 'Role assigned.' : 'Role unassigned.');
   } catch (ex) {
     console.error(ex);
