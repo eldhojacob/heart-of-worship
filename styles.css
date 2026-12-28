@@ -1128,3 +1128,5 @@ dialog.modal::backdrop { background: rgba(44,36,22,.45); backdrop-filter: blur(2
 .transpose-semitones.is-down { background: #fce4ec; color: #c62828; border-color: #ef9a9a; }
 
 .roster-prepare-hint { margin: 0 0 0.75rem; font-size: 0.85rem; opacity: 0.75; }
+
+.roster-special-date-row #roster-special-title-input { max-width: 280px; min-width: 200px; flex: 1 1 200px; }

@@ -202,7 +202,7 @@ let rosterUsers     = [];   // [{ id, name }] from roster/users (roster personne
 let rosterSunday    = { weekDate: '', assignments: [] }; // from roster/sunday
 let rosterHistory   = [];   // [{ date, assignments }] from roster/sundayHistory
 let rosterDraft = { exists: false, assignments: [] }; // from roster/draft (Prepare Roster draft)
-let rosterSpecial       = { meetingDate: '', assignments: [] }; // from roster/specialMeeting
+let rosterSpecial       = { meetingDate: '', title: '', assignments: [] }; // from roster/specialMeeting
 let rosterSpecialHistory = [];   // [{ date, assignments }] from roster/specialMeetingHistory
 let rosterArchiveInFlight = false;
 let activeSection   = 'songs'; // 'songs' | 'roster'
@@ -1226,6 +1226,7 @@ db.collection('roster').doc('specialMeeting').onSnapshot(
     const d = snap.exists ? snap.data() : {};
     rosterSpecial = {
       meetingDate:  isNonEmpty(d.meetingDate) ? d.meetingDate : '',
+      title:        isNonEmpty(d.title) ? d.title.trim() : '',
       assignments:  Array.isArray(d.assignments) ? d.assignments : [],
     };
     renderRosterSpecial();
@@ -1444,6 +1445,10 @@ function renderRosterSpecial() {
   const iso = rosterSpecial.meetingDate || specialMeetingDate || '';
   dateEl.textContent = iso ? '📅 ' + formatDMY(iso) : '📅 No date set';
 
+  // Heading: the custom text set in Prepare Roster, else the default title
+  const titleEl = qs('#roster-special-panel-title');
+  if (titleEl) titleEl.textContent = rosterSpecial.title ? '⛪ ' + rosterSpecial.title : '⛪ Special Meeting Worship Roster';
+
   const moveBtn = qs('#btn-roster-special-move');
   if (moveBtn) moveBtn.hidden = !isAdmin() || rosterSpecial.assignments.length === 0;
 
@@ -1463,6 +1468,8 @@ function renderRosterPrepare() {
   // Special Meeting date field (set manually; feeds both special panels)
   const specialDateInput = qs('#roster-special-date-input');
   if (specialDateInput) specialDateInput.value = rosterSpecial.meetingDate || specialMeetingDate || '';
+  const specialTitleInput = qs('#roster-special-title-input');
+  if (specialTitleInput && document.activeElement !== specialTitleInput) specialTitleInput.value = rosterSpecial.title || '';
 
   if (!rosterRoles.length) {
     wrap.innerHTML = '<p class="sunday-empty">No roles yet. Add roles under Add/Edit Roles.</p>';
@@ -1535,7 +1542,8 @@ qs('#btn-roster-special-date-set').addEventListener('click', async () => {
   try {
     await ensureAnonAuthForSunday();
     await db.collection('config').doc('specialMeeting').set({ meetingDate: iso }, { merge: true });
-    await db.collection('roster').doc('specialMeeting').set({ meetingDate: iso, assignments: draftAssignments() }, { merge: true });
+    const title = (qs('#roster-special-title-input').value || '').trim();
+    await db.collection('roster').doc('specialMeeting').set({ meetingDate: iso, title: title || null, assignments: draftAssignments() }, { merge: true });
     showToast('Special meeting roster set for ' + formatDMY(iso) + '.');
   } catch (ex) {
     console.error(ex);
@@ -1554,7 +1562,7 @@ qs('#btn-roster-special-move').addEventListener('click', async () => {
     const date = rosterSpecial.meetingDate || specialMeetingDate || toISODate(new Date());
     const archives = mergeRosterArchive(rosterSpecialHistory, date, rosterSpecial.assignments);
     await db.collection('roster').doc('specialMeetingHistory').set({ archives }, { merge: true });
-    await db.collection('roster').doc('specialMeeting').set({ assignments: [], meetingDate: null }, { merge: true });
+    await db.collection('roster').doc('specialMeeting').set({ assignments: [], meetingDate: null, title: null }, { merge: true });
     showToast('Special meeting roster archived.');
     showRosterPanel('specialPrev');
   } catch (ex) {
