@@ -1561,8 +1561,13 @@ qs('#roster-week-tabs').addEventListener('click', e => {
 });
 qs('#btn-roster-copy-sunday').addEventListener('click', async () => {
   if (!canManageRoster()) { showToast('You do not have permission to copy the roster.'); return; }
+  const iso = qs('#roster-copy-week').value || rosterWeekISOs()[0];
+  const replacing = getRosterWeekAssignments(iso).length > 0;
+  const ok = await showConfirm(
+    `Copy this roster to Sunday ${formatDMYLong(iso)}?` + (replacing ? ' It will replace the roster already set for that date.' : ''),
+    'Copy', false);
+  if (!ok) return;
   try {
-    const iso = qs('#roster-copy-week').value || rosterWeekISOs()[0];
     await setRosterWeekAssignments(iso, draftAssignments());
     selectedWeekISO = iso;
     showToast(iso === rosterWeekISOs()[0] ? 'Roster copied to Sunday Worship.' : `Roster copied to ${formatDMY(iso)}.`);
@@ -1730,17 +1735,14 @@ function renderRosterSpecial() {
 
 // ── Render: prepare roster (assignment editor) ──────────────────────────────
 function renderRosterPrepare() {
-  const dateEl = qs('#roster-prepare-date');
-  const wrap   = qs('#roster-prepare-list');
-  if (!dateEl || !wrap) return;
-
-  // Show the upcoming Sunday's date
-  const isos = rosterWeekISOs();
-  dateEl.textContent = '📅 ' + formatDMY(isos[0]);
-
-  // Week dropdown beside Copy to Sunday Worship (keeps the current choice)
   const copyWeek = qs('#roster-copy-week');
-  if (copyWeek) {
+  const wrap     = qs('#roster-prepare-list');
+  if (!copyWeek || !wrap) return;
+
+  // The date line is the Sunday picker: choose which Sunday "Copy to Sunday
+  // Worship" will send this draft to (keeps the current choice, default nearest)
+  const isos = rosterWeekISOs();
+  {
     const keep = isos.includes(copyWeek.value) ? copyWeek.value : isos[0];
     copyWeek.innerHTML = isos.map(i => `<option value="${i}">${formatDMY(i)}</option>`).join('');
     copyWeek.value = keep;
