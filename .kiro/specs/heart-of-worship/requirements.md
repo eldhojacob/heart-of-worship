@@ -83,7 +83,7 @@ The frontend is three static files (HTML, CSS, JS) hosted on GitHub Pages, backe
 5. WHEN the Sunday Worship or Special Meetings button is activated while the Song_List is visible, the Song_List SHALL be hidden and the corresponding panel SHALL be shown.
 6. THE Song_List SHALL display Songs sorted in ascending case-insensitive alphabetical order by `title`.
 7. THE Song_List SHALL render each Song as a compact card whose collapsed row shows the `title` (in a reduced font size), the Key_Badge, the female-lead Key_Badge and YouTube icon when present, and the action buttons.
-8. THE action buttons on a card SHALL be labelled "Sunday" (showing ★ Sunday or ✓ Sunday), "Past Sunday" (admin/editor only), "Offering", and "Special", with Edit and Delete (permission-gated) inline on the same row.
+8. THE action buttons on a card SHALL be labelled "Sunday" (showing ★ Sunday or ✓ Sunday), "Past Sunday" (admin/editor only), "Offering", and a "+" week picker (after "Sunday") listing the two later Sundays and "Special", with Edit and Delete (permission-gated) inline on the same row.
 9. ON mobile and tablet widths, THE card SHALL use two lines: the title on line 1, and the badges and buttons on line 2.
 10. WHEN a Song has an `fTranspose` value, THE Key_Badge SHALL render the female-lead key as a distinctly styled (warm amber) badge.
 11. WHEN a Song has a `youtube` value, THE card SHALL render a play icon that opens the URL in a new tab.
@@ -194,6 +194,9 @@ The frontend is three static files (HTML, CSS, JS) hosted on GitHub Pages, backe
 5. ANY user SHALL be able to add a Song to Sunday_Worship via the "Sunday" toggle on each song card.
 6. THE song cards inside the panel SHALL be compact and collapsed by default, showing the title and key badge, plus an admin/editor-only remove (✕) button.
 7. THE Sunday Worship panel SHALL be mutually exclusive with the Song_List and the Special Meetings panel.
+8. THE Sunday Worship panel and the Sunday Worship Roster SHALL show three date chips (nearest upcoming Sunday plus the next two); selecting a chip SHALL show that week's songs, offering and roster in the same window, and the nearest SHALL be selected by default.
+9. THE offering, Move and Move to... actions SHALL apply to the nearest week only and be hidden on later weeks; Clear all SHALL apply to the selected week.
+10. THE nearest week SHALL be stored in config/sunday and oster/sunday, later weeks in config/sundayFuture and oster/sundayFuture; WHEN the week rolls over, THE application SHALL promote the matching later-week entry into the nearest slot in one atomic write, and entries for passed weeks SHALL be archived under their own dates.
 8. THE panel SHALL show Previous Sundays at the bottom, and admin-only Move to Previous Sunday, Move to…, and Clear all controls.
 9. THE admin-only "Clear all" SHALL require confirmation, and SHALL also clear the Offering_Song.
 10. EACH song card SHALL provide a "Past Sunday" button (admin/editor only) to add the song directly to a previous archived Sunday.
@@ -238,7 +241,7 @@ The frontend is three static files (HTML, CSS, JS) hosted on GitHub Pages, backe
 
 1. THE landing page SHALL provide a "Special Meetings" button between Sunday Worship and Show all songs that opens an inline Special Meetings Worship panel.
 2. THE panel SHALL show Malayalam, English, and Offering groups, a roster summary, a Previous Special Meetings view, and an admin-only "Archive this meeting" button.
-3. ANY user SHALL be able to add or remove a Song on the special meeting list via the "Special" toggle on a song card, subject to the same cooldown guard as Sunday Worship.
+3. ANY user SHALL be able to add or remove a Song on the special meeting list via the "Special" entry of the "+" week picker on a song card, subject to the same cooldown guard as Sunday Worship.
 4. THE special meeting data SHALL be stored in `config/specialMeeting` (`songIds`, `offeringSongId`, `meetingDate`) and archived to `config/specialMeetingHistory`.
 5. THE special meeting date SHALL be set manually from Prepare Roster (Requirement 15), not computed from the calendar.
 6. THE panel heading SHALL show the custom heading text set in Prepare Roster, defaulting to "Special Meetings Worship".
@@ -274,6 +277,7 @@ The frontend is three static files (HTML, CSS, JS) hosted on GitHub Pages, backe
 3. WHEN a dropdown value changes, THE assignment SHALL be saved to `roster/draft` immediately with no Save button, and SHALL NOT change the Sunday roster.
 4. UNTIL a draft exists, THE panel SHALL display the assignments from `roster/sunday`.
 5. THE "Copy to Sunday Worship" button SHALL copy the draft assignments to `roster/sunday` and open the Sunday Worship panel with the roster summary visible.
+6. A week dropdown beside the button SHALL choose which of the three upcoming Sundays receives the copied roster (the nearest by default).
 6. THE "Special Meeting Date" row SHALL provide a date input, a "Set Date" button, and a heading text input.
 7. WHEN "Set Date" is pressed, THE application SHALL write `meetingDate` to `config/specialMeeting`, and `meetingDate`, `title`, and the draft assignments to `roster/specialMeeting`.
 8. THE Prepare Roster panel SHALL be visible to admin and editor users only.
@@ -289,7 +293,7 @@ The frontend is three static files (HTML, CSS, JS) hosted on GitHub Pages, backe
 1. THE Add/Edit Roles panel SHALL list all defined roles with Edit and Remove buttons per row.
 2. THE Add/Edit Users panel SHALL list all roster members (separate from login users) with Edit and Remove buttons per row.
 3. WHEN the `roster/roles` document is empty or missing, THE application SHALL seed 14 default roles: Malayalam WL, 2, 3, 4; English WL, 2, 3, 4; Offering Song, Acoustics, Keys & Rhythm, Audio Engineer Tech Lead, Audio Engineer, Lyrics.
-4. WHEN a role or member is renamed or removed, THE application SHALL update any denormalised assignments in `roster/sunday`.
+4. WHEN a role or member is renamed or removed, THE application SHALL update any denormalised assignments in `roster/sunday` and `roster/sundayFuture`.
 5. BOTH panels SHALL be visible to admin and editor users only.
 
 ---

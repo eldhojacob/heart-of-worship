@@ -91,7 +91,7 @@ Background images are stored in Firebase Storage.
 `fullSongCardHtml(song, opts)` renders a compact card used in several contexts via `opts`:
 - `sundayAction: 'toggle'` — main list. Collapsed row: title (smaller font), key badge,
   female-key badge, YouTube icon, then buttons `★ Sunday` / `✓ Sunday`, `🗓 + Past Sunday`
-  (admin/editor), `🎁 Offering`, `✦ Special`, and inline Edit / Delete. On mobile/tablet the
+  (admin/editor), `🎁 Offering`, a `+` week picker (later Sundays and Special), and inline Edit / Delete. On mobile/tablet the
   title is line 1 and badges + buttons are line 2. Time signature, language, artist, details,
   notes and the chord chart are in the expanded section.
 - `sundayAction: 'remove'` + `hideEdit: true` + `sundayCompact` — Sunday / Special panels
@@ -135,7 +135,7 @@ dialog. It replaces native `confirm()` for delete, Clear all, Move, Archive and 
 - `cooldownBlockFor(id)` / `cooldownToast(block)` — Malayalam: 5 months; English and
   language-unset: 42 days. Checked against `sundayHistory`. Hard block, no override. Used by
   `toggleSunday`, `toggleOffering`, and `toggleSpecial`.
-- `toggleSunday(id)` adds/removes a song ID in `config/sunday`.
+- `toggleSunday(id, iso)` adds/removes a song ID for the given week (default: nearest). The nearest week lives in `config/sunday`; later weeks live in `config/sundayFuture` (`weeks[]` of `{ date, songIds, offeringSongId }`) and are written in a transaction. `rollSundayWeek` archives the old week and promotes the matching later week into `config/sunday` in one transaction, after the future doc has loaded. The roster twin uses `roster/sundayFuture` with `rollRosterWeek`. Tabs come from `upcomingSundayISOs(anchor)`; `toggleWeekPicker` renders the `+` picker.
 - `toggleOffering(id)` sets or clears `config/sunday.offeringSongId`; blocked with a toast when
   a different offering song is already set.
 - `maybeArchivePastWeek()` auto-archives a set (songIds plus offering song) whose `weekDate`
@@ -247,6 +247,8 @@ interface AppearanceDoc { themeColor?: string; bgImageUrl?: string; }
 // config/sunday  (upcoming set)
 interface SundayDoc { songIds: string[]; offeringSongId: string | null; weekDate: string; /* yyyy-mm-dd */ }
 
+// config/sundayFuture  (weeks after the nearest: { weeks: [{ date, songIds, offeringSongId }] })
+// roster/sundayFuture  (weeks after the nearest: { weeks: [{ date, assignments }] })
 // config/sundayHistory  (archive)
 interface SundayHistoryDoc {
   // songIds includes the Offering Song id when archived

@@ -22,7 +22,7 @@
   <!-- pdf.js (legacy UMD build so it is available as window.pdfjsLib) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
-  <link rel="stylesheet" href="styles.css?v=88" />
+  <link rel="stylesheet" href="styles.css?v=89" />
 </head>
 <body>
 
@@ -83,6 +83,7 @@
       <h2 class="roster-panel__title">✝ Upcoming Sunday Worship</h2>
       <button type="button" id="btn-sunday-close" class="btn btn--outline btn--sm">✕ Close</button>
     </div>
+    <div id="sunday-week-tabs" class="week-tabs" role="tablist" aria-label="Upcoming Sundays"></div>
     <p id="sunday-date" class="sunday-date"></p>
 
     <div class="sunday-panel__body">
@@ -197,6 +198,7 @@
       <div class="roster-panel__header">
         <h2 class="roster-panel__title">🗓 Upcoming Sunday Worship Roster</h2>
       </div>
+      <div id="roster-week-tabs" class="week-tabs" role="tablist" aria-label="Upcoming Sundays"></div>
       <p id="roster-sunday-date" class="sunday-date"></p>
       <div id="roster-assignment-list" class="roster-list"></div>
       <div class="roster-panel__footer-actions">
@@ -233,6 +235,7 @@
       <div class="roster-panel__header">
         <h2 class="roster-panel__title">✍ Prepare Sunday Worship Roster</h2>
         <div class="roster-panel__header-actions">
+          <select id="roster-copy-week" class="field__input roster-copy-week" aria-label="Week to copy the roster to" hidden></select>
           <button type="button" id="btn-roster-copy-sunday" class="btn btn--primary" hidden>📋 Copy to Sunday Worship</button>
           <button type="button" id="btn-roster-prepare-back" class="btn btn--outline">↩ Back to upcoming roster</button>
         </div>
@@ -597,6 +600,6 @@ A thousand generations...</pre>
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=88"></script>
+  <script type="module" src="app.js?v=89"></script>
 </body>
 </html>

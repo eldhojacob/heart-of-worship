@@ -361,9 +361,31 @@ body.has-bg::after {
 .btn--offering:hover { background: #f1e6f8; }
 .btn--offering.is-on { background: #6b21a8; color: #fff; border-color: #6b21a8; }
 /* ✦ Special Meeting toggle button (everyone) — indigo to stand apart from the amber ★ and purple 🎁 buttons */
-.btn--special { background: transparent; color: #4338ca; border-color: #4338ca; font-size: .7rem; padding: .15rem .45rem; min-height: 26px; }
-.btn--special:hover { background: #e0e7ff; }
-.btn--special.is-on { background: #4338ca; color: #fff; border-color: #4338ca; }
+.btn--week-plus { background: transparent; color: #4338ca; border-color: #4338ca; font-size: .7rem; padding: .15rem .45rem; min-height: 26px; min-width: 26px; line-height: 1; }
+.btn--week-plus:hover { background: #e0e7ff; }
+.btn--week-plus.is-on { background: #4338ca; color: #fff; border-color: #4338ca; }
+
+/* "+" week picker: later Sundays + Special (same look as the move picker) */
+.week-picker {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+  padding: .5rem .6rem;
+  border: 1px solid rgba(45, 80, 22, 0.35);
+  background: rgba(255, 255, 255, 0.35);
+  border-radius: var(--radius-sm);
+}
+.week-picker__item { justify-content: flex-start; }
+
+/* Date tabs for the three upcoming Sundays */
+.week-tabs { display: flex; gap: .4rem; flex-wrap: wrap; margin: .25rem 0 .5rem; }
+.week-tab {
+  font: inherit; font-size: .85rem; min-height: 32px; padding: .2rem .7rem; cursor: pointer;
+  background: transparent; color: var(--color-green); border: 1px solid var(--color-green); border-radius: var(--radius-sm);
+}
+.week-tab.is-active { background: var(--color-green); color: #fff; }
+.roster-copy-week { width: auto; min-height: 36px; }
 /* Inline past-Sunday picker shown under the card header */
 .past-sunday-picker {
   flex-basis: 100%;

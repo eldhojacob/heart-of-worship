@@ -37,7 +37,7 @@ This plan documents the Heart of Worship app as fully built and deployed. All ta
   - Render song cards via `fullSongCardHtml` + `wireCardEvents`.
   - Compact layout with a smaller title font: collapsed row = title + key badge (+ female key badge, YouTube icon) + buttons. Time signature and language live in the expanded section.
   - Mobile/tablet: two lines (title on line 1, badges and buttons on line 2).
-  - Button labels: "Sunday" (★ Sunday / ✓ Sunday), "Past Sunday", "Offering", "Special". Edit/Delete inline on the same row.
+  - Button labels: "Sunday" (★ Sunday / ✓ Sunday), "Past Sunday", "Offering", "+" week picker (later Sundays and Special). Edit/Delete inline on the same row.
   - _Requirements: 3.1–3.13, 9.6_
 
 - [ ] 5. Chords view and transpose with semitone badge
@@ -121,7 +121,7 @@ This plan documents the Heart of Worship app as fully built and deployed. All ta
 
 - [ ] 17. Special Meetings worship panel
   - Toolbar button "Special Meetings" between Sunday Worship and Show all songs; inline `#special-panel` (Malayalam / English / Offering groups, roster summary).
-  - Song-card "Special" toggle (`toggleSpecial`) with the same cooldown guard.
+  - "Special" entry in the song-card "+" week picker (`toggleSpecial`) with the same cooldown guard.
   - Subscribe to `config/specialMeeting` (`songIds`, `offeringSongId`, `meetingDate`) and `config/specialMeetingHistory` (`archives`).
   - Previous Special Meetings view and admin "Archive this meeting".
   - Panel heading uses the custom title from `roster/specialMeeting` (default "Special Meetings Worship"); date is set manually (task 22).
@@ -159,6 +159,9 @@ This plan documents the Heart of Worship app as fully built and deployed. All ta
   - Admin/editor only.
   - _Requirements: 15.1–15.5, 15.8_
 
+- [ ] 21a. Three upcoming Sundays
+  - Date chips on the Sunday Worship panel and Sunday Worship Roster; nearest week in `config/sunday` / `roster/sunday`, later weeks in `config/sundayFuture` / `roster/sundayFuture`.
+  - `+` week picker on song cards, week dropdown beside Copy to Sunday Worship, roll-forward promotion in one transaction.
 - [ ] 22. Special Meeting roster and Set Date
   - "Special Meeting Date" row in Prepare Roster: date input, "Set Date" button, heading text input.
   - Set Date writes `meetingDate` to `config/specialMeeting`, and `meetingDate`, `title` and the draft assignments to `roster/specialMeeting`.
