@@ -1559,6 +1559,26 @@ qs('#roster-week-tabs').addEventListener('click', e => {
   renderRosterSunday();
   renderSunday();
 });
+// Choosing a Sunday in Prepare Roster loads that date's existing roster into the
+// draft grid so it can be edited (then Copy to Sunday Worship saves it back to
+// that date). A date with no roster yet leaves the current draft untouched.
+qs('#roster-copy-week').addEventListener('change', async () => {
+  if (!canManageRoster()) return;
+  const iso = qs('#roster-copy-week').value;
+  const existing = getRosterWeekAssignments(iso);
+  if (!existing.length) {
+    showToast(`No roster set for ${formatDMY(iso)} yet. Your current draft is kept.`);
+    return;
+  }
+  try {
+    await ensureAnonAuthForSunday();
+    await db.collection('roster').doc('draft').set({ assignments: existing.map(a => ({ ...a })) }, { merge: true });
+    showToast(`Loaded the roster for ${formatDMY(iso)}. Edit it, then click Copy to Sunday Worship.`);
+  } catch (ex) {
+    console.error(ex);
+    showToast('Could not load that roster: ' + (ex.message || ex));
+  }
+});
 qs('#btn-roster-copy-sunday').addEventListener('click', async () => {
   if (!canManageRoster()) { showToast('You do not have permission to copy the roster.'); return; }
   const iso = qs('#roster-copy-week').value || rosterWeekISOs()[0];
