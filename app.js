@@ -821,32 +821,55 @@ function togglePastSundayPicker(card) {
 // Lists the two later Sundays plus Special; picking one toggles the song there
 // (✓ marks the lists the song is already on). Same placement as the past-Sunday picker.
 function toggleWeekPicker(card, anchorBtn) {
-  const existing = qs('.week-picker', card);
-  qsa('.week-picker').forEach(p => p.remove());
-  if (existing) return;
+  // Independent floating dropdown (appended to <body>, positioned under the "+"
+  // button) so it never changes the song row layout.
+  const openForThisButton = anchorBtn.dataset.pickerOpen === '1';   // read BEFORE closing
+  qsa('.week-picker').forEach(p => p._close ? p._close() : p.remove());
+  if (openForThisButton) return;                                     // second click on "+" just closes
   const songId = card.dataset.id;
   const mark = on => (on ? '✓ ' : '');
   const wrap = document.createElement('div');
   wrap.className = 'week-picker';
+  wrap.setAttribute('role', 'menu');
   wrap.innerHTML = sundayWeekISOs().slice(1).map(iso =>
-    `<button type="button" class="btn btn--sm btn--outline week-picker__item" data-week="${iso}">${mark(getSundayWeekSongs(iso).songIds.includes(songId))}🗓 ${formatDMY(iso)}</button>`
+    `<button type="button" role="menuitem" class="week-picker__item" data-week="${iso}">${mark(getSundayWeekSongs(iso).songIds.includes(songId))}${formatDMY(iso)}</button>`
   ).join('') +
-    `<button type="button" class="btn btn--sm btn--outline week-picker__item" data-week="special">${mark(specialIds.includes(songId))}✦ Special</button>`;
-  qs('.song-card__header', card).appendChild(wrap);
-  const onDocDown = e => {
-    if (wrap.contains(e.target) || anchorBtn.contains(e.target)) return;
+    `<button type="button" role="menuitem" class="week-picker__item" data-week="special">${mark(specialIds.includes(songId))}Special</button>`;
+  document.body.appendChild(wrap);
+  anchorBtn.dataset.pickerOpen = '1';
+
+  // Place under the button, keeping the menu inside the viewport
+  const r = anchorBtn.getBoundingClientRect();
+  const w = wrap.offsetWidth, h = wrap.offsetHeight;
+  let left = r.left;
+  if (left + w > window.innerWidth - 8) left = Math.max(8, window.innerWidth - w - 8);
+  let top = r.bottom + 4;
+  if (top + h > window.innerHeight - 8 && r.top - h - 4 > 8) top = r.top - h - 4;  // flip above if no room
+  wrap.style.left = left + 'px';
+  wrap.style.top  = top + 'px';
+
+  const close = () => {
     wrap.remove();
+    anchorBtn.dataset.pickerOpen = '';
     document.removeEventListener('mousedown', onDocDown);
+    document.removeEventListener('keydown', onKey);
+    window.removeEventListener('scroll', close, true);
+    window.removeEventListener('resize', close);
   };
+  wrap._close = close;
+  const onDocDown = e => { if (!wrap.contains(e.target) && !anchorBtn.contains(e.target)) close(); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
   wrap.addEventListener('click', e => e.stopPropagation());
   qsa('.week-picker__item', wrap).forEach(btn => btn.addEventListener('click', () => {
     const week = btn.dataset.week;
-    wrap.remove();
-    document.removeEventListener('mousedown', onDocDown);
+    close();
     if (week === 'special') toggleSpecial(songId);
     else toggleSunday(songId, week);
   }));
   document.addEventListener('mousedown', onDocDown);
+  document.addEventListener('keydown', onKey);
+  window.addEventListener('scroll', close, true);
+  window.addEventListener('resize', close);
 }
 
 async function addSongToPastSunday(songId, date) {
